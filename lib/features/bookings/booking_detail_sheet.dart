@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/models/booking.dart';
 import '../../core/utils/whatsapp.dart';
 import '../../core/utils/zurich_time.dart';
+import '../../core/widgets/salon_ui.dart';
 
 Future<void> showBookingDetailSheet(
   BuildContext context,
@@ -16,7 +18,7 @@ Future<void> showBookingDetailSheet(
     isScrollControlled: true,
     backgroundColor: SalonColors.alabaster,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (_) => BookingDetailSheet(booking: booking),
   );
@@ -35,10 +37,13 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
   bool _cancelling = false;
 
   Future<void> _confirmCancel() async {
+    HapticFeedback.mediumImpact();
     final t = ref.read(stringsProvider);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: SalonColors.surfaceElevated,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Text(t.cancelConfirmTitle),
         content: Text(t.cancelConfirmBody),
         actions: [
@@ -49,6 +54,7 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: SalonColors.dangerText,
+              minimumSize: const Size(48, 44),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(t.confirmCancelButton),
@@ -91,54 +97,80 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: SalonColors.hairline,
-                  borderRadius: BorderRadius.circular(99),
-                ),
+            SalonSheetHeader(
+              title: bk.clientName,
+              subtitle: bk.serviceNameFor(locale),
+              icon: Icons.event_note_rounded,
+              trailing: StatusPill(
+                label: bk.isConfirmed ? t.confirmedLabel : t.cancelledLabel,
+                background: bk.isConfirmed
+                    ? SalonColors.emeraldBg
+                    : SalonColors.dangerBg,
+                foreground: bk.isConfirmed
+                    ? SalonColors.emeraldText
+                    : SalonColors.dangerText,
+                border: bk.isConfirmed
+                    ? SalonColors.emeraldBorder
+                    : SalonColors.dangerBorder,
               ),
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    t.bookingDetails,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: SalonColors.espresso,
+            const SizedBox(height: 18),
+
+            // Highlight Time & Price Banner
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: SalonColors.espresso,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          dateLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: SalonColors.alabaster.withValues(alpha: 0.72),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '$startLabel – $endLabel',
+                          style: SalonTypography.metricNumber.copyWith(
+                            fontSize: 20,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${bk.serviceDurationMins} ${t.minShort}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: SalonColors.alabaster.withValues(alpha: 0.72),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        formatChf(bk.servicePriceChf),
+                        style: SalonTypography.metricNumber.copyWith(
+                          fontSize: 19,
+                          color: SalonColors.champagne,
+                        ),
+                      ),
+                    ],
                   ),
-                  decoration: BoxDecoration(
-                    color: bk.isConfirmed
-                        ? SalonColors.emeraldBg
-                        : SalonColors.dangerBg,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    bk.isConfirmed ? t.confirmedLabel : t.cancelledLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: bk.isConfirmed
-                          ? SalonColors.emeraldText
-                          : SalonColors.dangerText,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
+
+            const SizedBox(height: 14),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -146,30 +178,20 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
                   children: [
                     _DetailRow(
                       label: t.serviceLabel,
-                      value:
-                          '${bk.serviceNameFor(locale)} (${bk.serviceDurationMins} min)',
+                      value: bk.serviceNameFor(locale),
                     ),
-                    const Divider(height: 20),
-                    _DetailRow(label: t.dateLabel, value: dateLabel),
-                    const Divider(height: 20),
-                    _DetailRow(
-                      label: t.timeLabel,
-                      value: '$startLabel – $endLabel',
-                    ),
-                    const Divider(height: 20),
-                    _DetailRow(
-                      label: t.priceLabel,
-                      value: formatChf(bk.servicePriceChf),
-                    ),
-                    const Divider(height: 20),
-                    _DetailRow(label: t.clientLabel, value: bk.clientName),
                     if (bk.clientPhone.isNotEmpty) ...[
-                      const Divider(height: 20),
+                      const Divider(height: 22),
                       _DetailRow(label: t.phoneLabel, value: bk.clientPhone),
+                    ],
+                    if (bk.clientEmail != null &&
+                        bk.clientEmail!.trim().isNotEmpty) ...[
+                      const Divider(height: 22),
+                      _DetailRow(label: t.emailLabel, value: bk.clientEmail!),
                     ],
                     if (bk.clientNote != null &&
                         bk.clientNote!.trim().isNotEmpty) ...[
-                      const Divider(height: 20),
+                      const Divider(height: 22),
                       _DetailRow(label: t.noteLabel, value: bk.clientNote!),
                     ],
                   ],
@@ -182,7 +204,10 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => callClientPhone(bk.clientPhone),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        callClientPhone(bk.clientPhone);
+                      },
                       icon: const Icon(Icons.phone_outlined, size: 18),
                       label: Text(t.callButton),
                     ),
@@ -190,8 +215,14 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () => openClientWhatsApp(bk),
-                      icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        openClientWhatsApp(bk);
+                      },
+                      icon: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 18,
+                      ),
                       label: Text(t.whatsappButton),
                     ),
                   ),
@@ -203,6 +234,7 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
                 onPressed: _cancelling ? null : _confirmCancel,
                 style: TextButton.styleFrom(
                   foregroundColor: SalonColors.dangerText,
+                  minimumSize: const Size(48, 44),
                 ),
                 icon: const Icon(Icons.cancel_outlined, size: 18),
                 label: Text(t.cancelBookingButton),

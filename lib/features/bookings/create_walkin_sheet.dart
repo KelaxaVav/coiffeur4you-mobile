@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/models/salon_service.dart';
 import '../../core/services/firestore_service.dart';
 import '../../core/utils/zurich_time.dart';
+import '../../core/widgets/salon_ui.dart';
 
 Future<void> showCreateWalkInSheet(
   BuildContext context, {
@@ -16,7 +18,7 @@ Future<void> showCreateWalkInSheet(
     isScrollControlled: true,
     backgroundColor: SalonColors.alabaster,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (_) => CreateWalkInSheet(initialDateKey: initialDateKey),
   );
@@ -38,7 +40,7 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
   final _noteCtrl = TextEditingController();
 
   late String _dateKey;
-  TimeOfDay _startTime = const TimeOfDay(hour: 10, minute: 0);
+  late TimeOfDay _startTime;
   String? _selectedServiceId;
   bool _saving = false;
   String? _error;
@@ -47,6 +49,13 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
   void initState() {
     super.initState();
     _dateKey = widget.initialDateKey;
+    final nowHHMM = currentZurichHHMM();
+    final parts = nowHHMM.split(':').map(int.parse).toList();
+    // Round up to next 15-min slot for convenience
+    final roundedMins = ((parts[1] + 14) ~/ 15) * 15;
+    final hour = (parts[0] + (roundedMins >= 60 ? 1 : 0)).clamp(8, 20);
+    final minute = roundedMins >= 60 ? 0 : roundedMins;
+    _startTime = TimeOfDay(hour: hour, minute: minute);
   }
 
   @override
@@ -92,6 +101,7 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
 
   Future<void> _submit(List<SalonService> services) async {
     if (!_formKey.currentState!.validate()) return;
+    HapticFeedback.mediumImpact();
     final t = ref.read(stringsProvider);
     final locale = ref.read(localeProvider);
 
@@ -160,6 +170,14 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
               );
             }
             _selectedServiceId ??= activeServices.first.id;
+            final selectedSvc = activeServices.firstWhere(
+              (s) => s.id == _selectedServiceId,
+              orElse: () => activeServices.first,
+            );
+            final endHHMM = addMinutesToHHMM(
+              _formatTimeOfDay(_startTime),
+              selectedSvc.durationMins,
+            );
 
             return Form(
               key: _formKey,
@@ -167,32 +185,20 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: SalonColors.hairline,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
+                  SalonSheetHeader(
+                    title: t.createWalkInTitle,
+                    subtitle:
+                        '${_formatTimeOfDay(_startTime)}–$endHHMM · ${formatChf(selectedSvc.priceChf)}',
+                    icon: Icons.person_add_alt_1_rounded,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    t.createWalkInTitle,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: SalonColors.espresso,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   if (_error != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: SalonColors.dangerBg,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: SalonColors.dangerBorder),
                       ),
                       child: Text(
                         _error!,
@@ -243,9 +249,11 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _nameCtrl,
+                    textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(labelText: t.clientNameLabel),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? t.clientNameLabel : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? t.clientNameLabel
+                        : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -261,7 +269,7 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
                     decoration: InputDecoration(labelText: t.clientNoteOptional),
                     maxLines: 2,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 20),
                   FilledButton(
                     onPressed: _saving ? null : () => _submit(activeServices),
                     child: Text(t.saveBookingButton),

@@ -1,30 +1,41 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/utils/zurich_time.dart';
+import '../../core/widgets/salon_ui.dart';
 
 Future<void> showCreateBlockSheet(
   BuildContext context, {
   required String initialDateKey,
+  bool initialAllDay = false,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: SalonColors.alabaster,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (_) => CreateBlockSheet(initialDateKey: initialDateKey),
+    builder: (_) => CreateBlockSheet(
+      initialDateKey: initialDateKey,
+      initialAllDay: initialAllDay,
+    ),
   );
 }
 
 class CreateBlockSheet extends ConsumerStatefulWidget {
-  const CreateBlockSheet({super.key, required this.initialDateKey});
+  const CreateBlockSheet({
+    super.key,
+    required this.initialDateKey,
+    this.initialAllDay = false,
+  });
 
   final String initialDateKey;
+  final bool initialAllDay;
 
   @override
   ConsumerState<CreateBlockSheet> createState() => _CreateBlockSheetState();
@@ -34,7 +45,7 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
   final _reasonCtrl = TextEditingController();
   late String _startDateKey;
   String? _endDateKey;
-  bool _allDay = false;
+  late bool _allDay;
   TimeOfDay _fromTime = const TimeOfDay(hour: 12, minute: 0);
   TimeOfDay _toTime = const TimeOfDay(hour: 14, minute: 0);
   bool _saving = false;
@@ -44,6 +55,7 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
   void initState() {
     super.initState();
     _startDateKey = widget.initialDateKey;
+    _allDay = widget.initialAllDay;
   }
 
   @override
@@ -109,6 +121,7 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
   }
 
   Future<void> _submit() async {
+    HapticFeedback.mediumImpact();
     final t = ref.read(stringsProvider);
     if (!_allDay && _toMins(_fromTime) >= _toMins(_toTime)) {
       setState(() {
@@ -162,32 +175,21 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: SalonColors.hairline,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
+            SalonSheetHeader(
+              title: t.blockTime,
+              subtitle: _allDay
+                  ? t.allDayBlocked
+                  : '${_formatTime(_fromTime)} – ${_formatTime(_toTime)}',
+              icon: Icons.block_rounded,
             ),
-            const SizedBox(height: 16),
-            Text(
-              t.blockTime,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: SalonColors.espresso,
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             if (_error != null) ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: SalonColors.dangerBg,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: SalonColors.dangerBorder),
                 ),
                 child: Text(
                   _error!,
@@ -213,29 +215,42 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
                   child: OutlinedButton.icon(
                     onPressed: _pickEndDate,
                     icon: const Icon(Icons.date_range, size: 16),
-                    label: Text(_endDateKey ?? t.endDateOptional.split(' ').first),
+                    label: Text(
+                      _endDateKey ?? t.endDateOptional.split(' ').first,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                t.allDayToggle,
-                style: const TextStyle(fontSize: 14),
+            const SizedBox(height: 10),
+            Card(
+              child: SwitchListTile(
+                title: Text(
+                  t.allDayToggle,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: SalonColors.espresso,
+                  ),
+                ),
+                value: _allDay,
+                onChanged: (v) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _allDay = v);
+                },
               ),
-              value: _allDay,
-              onChanged: (v) => setState(() => _allDay = v),
             ),
             if (!_allDay) ...[
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () => _pickTime(isFrom: true),
                       icon: const Icon(Icons.schedule, size: 16),
-                      label: Text('${t.fromTimeLabel}: ${_formatTime(_fromTime)}'),
+                      label: Text(
+                        '${t.fromTimeLabel}: ${_formatTime(_fromTime)}',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -248,19 +263,20 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
             ],
+            const SizedBox(height: 12),
             TextField(
               controller: _reasonCtrl,
+              textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: t.reasonOptional,
                 hintText: t.reasonHint,
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: _saving ? null : _submit,
-              icon: const Icon(Icons.block, size: 18),
+              icon: const Icon(Icons.block_rounded, size: 18),
               label: Text(t.saveBlockButton),
             ),
           ],

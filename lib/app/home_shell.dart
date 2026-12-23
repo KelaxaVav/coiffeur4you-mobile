@@ -1,12 +1,15 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/utils/zurich_time.dart';
 import '../features/agenda/agenda_screen.dart';
 import '../features/blocks/blocks_screen.dart';
 import '../features/bookings/booking_detail_sheet.dart';
 import '../features/settings/manage_screen.dart';
 import 'providers.dart';
+import 'theme.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.user, this.isDemo = false});
@@ -66,6 +69,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(stringsProvider);
+    final todayKey = todayZurichDateKey();
+    final todayConfirmedCount = (ref.watch(monthBookingsProvider).value ?? const [])
+        .where((b) => b.dateKey == todayKey && b.isConfirmed)
+        .length;
+    final upcomingBlocksCount =
+        (ref.watch(upcomingBlocksProvider).value ?? const []).length;
 
     ref.listen<PendingNotificationTarget?>(pendingNotificationProvider, (
       prev,
@@ -84,26 +93,60 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     return Scaffold(
       body: IndexedStack(index: _tabIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.calendar_today_outlined),
-            selectedIcon: const Icon(Icons.calendar_today),
-            label: t.tabAgenda,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.block_outlined),
-            selectedIcon: const Icon(Icons.block),
-            label: t.tabBlocks,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.tune_outlined),
-            selectedIcon: const Icon(Icons.tune),
-            label: t.tabManage,
-          ),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: SalonColors.hairline)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tabIndex,
+          onDestinationSelected: (idx) {
+            if (idx != _tabIndex) {
+              HapticFeedback.selectionClick();
+              setState(() => _tabIndex = idx);
+            }
+          },
+          destinations: [
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: todayConfirmedCount > 0,
+                backgroundColor: SalonColors.espresso,
+                textColor: SalonColors.champagne,
+                label: Text('$todayConfirmedCount'),
+                child: const Icon(Icons.calendar_today_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: todayConfirmedCount > 0,
+                backgroundColor: SalonColors.espresso,
+                textColor: SalonColors.champagne,
+                label: Text('$todayConfirmedCount'),
+                child: const Icon(Icons.calendar_today_rounded),
+              ),
+              label: t.tabAgenda,
+            ),
+            NavigationDestination(
+              icon: Badge(
+                isLabelVisible: upcomingBlocksCount > 0,
+                backgroundColor: SalonColors.amberText,
+                textColor: Colors.white,
+                label: Text('$upcomingBlocksCount'),
+                child: const Icon(Icons.block_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: upcomingBlocksCount > 0,
+                backgroundColor: SalonColors.amberText,
+                textColor: Colors.white,
+                label: Text('$upcomingBlocksCount'),
+                child: const Icon(Icons.block_rounded),
+              ),
+              label: t.tabBlocks,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.tune_outlined),
+              selectedIcon: const Icon(Icons.tune_rounded),
+              label: t.tabManage,
+            ),
+          ],
+        ),
       ),
     );
   }

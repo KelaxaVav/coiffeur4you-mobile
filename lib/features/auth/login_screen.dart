@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,11 +30,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    HapticFeedback.lightImpact();
     final t = ref.read(stringsProvider);
     final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
 
-    // Allow built-in demo credentials to sign in immediately without Firebase
     if (email == demoOwnerEmail && password == demoOwnerPassword) {
       ref.read(demoModeProvider.notifier).enterDemo();
       return;
@@ -59,7 +60,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         throw Exception('Sign in returned no user.');
       }
 
-      // Force token refresh to inspect `owner: true` custom claim
       final tokenResult = await user.getIdTokenResult(true);
       if (tokenResult.claims?['owner'] != true) {
         await FirebaseAuth.instance.signOut();
@@ -67,7 +67,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         return;
       }
 
-      // Invalidate claim provider so HomeShell mounts cleanly
       ref.invalidate(isOwnerClaimProvider);
     } on FirebaseAuthException catch (e) {
       setState(() => _error = e.message ?? e.code);
@@ -81,6 +80,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _signInDemo() {
+    HapticFeedback.mediumImpact();
     _emailController.text = demoOwnerEmail;
     _passwordController.text = demoOwnerPassword;
     ref.read(demoModeProvider.notifier).enterDemo();
@@ -96,60 +96,94 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'de', label: Text('DE')),
-                        ButtonSegment(value: 'en', label: Text('EN')),
-                      ],
-                      selected: {locale},
-                      onSelectionChanged: (set) {
-                        ref.read(localeProvider.notifier).setLocale(set.first);
-                      },
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: SalonColors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: const Text(
+                          'BASEL · ST. JOHANN',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.4,
+                            color: SalonColors.stone,
+                          ),
+                        ),
+                      ),
+                      SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(value: 'de', label: Text('DE')),
+                          ButtonSegment(value: 'en', label: Text('EN')),
+                        ],
+                        selected: {locale},
+                        onSelectionChanged: (set) {
+                          HapticFeedback.selectionClick();
+                          ref.read(localeProvider.notifier).setLocale(set.first);
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                  Container(
-                    width: 64,
-                    height: 64,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: SalonColors.espresso,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: const Icon(
-                      Icons.content_cut_rounded,
-                      color: SalonColors.champagne,
-                      size: 30,
-                    ),
+                  const SizedBox(height: 28),
+                  Row(
+                    children: [
+                      Container(
+                        width: 58,
+                        height: 58,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              SalonColors.espresso,
+                              SalonColors.espressoSoft,
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: SalonColors.espresso.withValues(alpha: 0.16),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.content_cut_rounded,
+                          color: SalonColors.champagne,
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('COIFFEUR 4 YOU', style: SalonTypography.eyebrow),
+                          SizedBox(height: 2),
+                          Text(
+                            'Owner Studio',
+                            style: SalonTypography.displayTitle,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'COIFFEUR 4 YOU',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.2,
-                      color: SalonColors.champagneDark,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    t.loginTitle,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w600,
-                      color: SalonColors.espresso,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Text(
                     t.loginSubtitle,
                     style: const TextStyle(
@@ -158,59 +192,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       color: SalonColors.stone,
                     ),
                   ),
-                  const SizedBox(height: 24),
-
-                  if (!firebaseReady) ...[
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: SalonColors.amberBg,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: SalonColors.champagne,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t.firebaseNotConfiguredTitle,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: SalonColors.amberText,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            t.firebaseNotConfiguredBody,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.4,
-                              color: SalonColors.amberText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
+                  const SizedBox(height: 22),
 
                   if (_error != null) ...[
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: SalonColors.dangerBg,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: SalonColors.dangerBorder),
                       ),
-                      child: Text(
-                        _error!,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: SalonColors.dangerText,
-                        ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 18,
+                            color: SalonColors.dangerText,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: SalonColors.dangerText,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                   ],
 
                   Card(
@@ -221,13 +233,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            Text(
+                              t.loginTitle,
+                              style: SalonTypography.sectionTitle,
+                            ),
+                            const SizedBox(height: 16),
                             TextFormField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
                               autofillHints: const [AutofillHints.email],
                               decoration: InputDecoration(
                                 labelText: t.emailLabel,
-                                prefixIcon: const Icon(Icons.email_outlined),
+                                prefixIcon: const Icon(
+                                  Icons.mail_outline_rounded,
+                                  size: 20,
+                                ),
                               ),
                               validator: (v) {
                                 if (v == null || !v.trim().contains('@')) {
@@ -243,7 +263,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               autofillHints: const [AutofillHints.password],
                               decoration: InputDecoration(
                                 labelText: t.passwordLabel,
-                                prefixIcon: const Icon(Icons.lock_outline),
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 20,
+                                ),
                                 suffixIcon: IconButton(
                                   onPressed: () => setState(
                                     () => _obscurePassword = !_obscurePassword,
@@ -252,6 +275,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     _obscurePassword
                                         ? Icons.visibility_outlined
                                         : Icons.visibility_off_outlined,
+                                    size: 20,
                                   ),
                                 ),
                               ),
@@ -270,37 +294,85 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 _loading ? t.signingIn : t.signInButton,
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            OutlinedButton.icon(
-                              onPressed: _loading ? null : _signInDemo,
-                              icon: const Icon(
-                                Icons.play_circle_outline,
-                                size: 18,
-                                color: SalonColors.champagneDark,
-                              ),
-                              label: Text(t.demoLoginButton),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              t.demoCredentialsHint,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: SalonColors.stone,
-                              ),
-                            ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
+
+                  const SizedBox(height: 14),
+
+                  // Dedicated Interactive Demo Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: SalonColors.champagneSoft.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: SalonColors.champagne),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 16,
+                              color: SalonColors.champagneDark,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              t.demoModeBadge,
+                              style: SalonTypography.eyebrow,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          t.demoCredentialsHint,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: SalonColors.stone,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: SalonColors.surfaceElevated,
+                            side: const BorderSide(color: SalonColors.champagne),
+                          ),
+                          onPressed: _loading ? null : _signInDemo,
+                          icon: const Icon(
+                            Icons.play_arrow_rounded,
+                            size: 20,
+                            color: SalonColors.champagneDark,
+                          ),
+                          label: Text(t.demoLoginButton),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  if (!firebaseReady) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      t.firebaseNotConfiguredBody,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.4,
+                        color: SalonColors.stoneLight,
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 14),
                   Text(
                     t.salonSubtitle,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
-                      color: SalonColors.stone,
+                      color: SalonColors.stoneLight,
                     ),
                   ),
                 ],

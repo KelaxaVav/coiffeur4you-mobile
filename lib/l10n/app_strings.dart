@@ -63,7 +63,22 @@ class AppStrings {
       : 'Walk-In für die nächsten $mins Min. gesperrt.';
   String get undoButton => isEn ? 'Undo' : 'Rückgängig';
   String get bookingsCount => isEn ? 'Bookings' : 'Termine';
-  String get revenueEstimate => isEn ? 'Est. Revenue' : 'Umsatz (geschätzt)';
+  String get revenueEstimate => isEn ? 'Est. Revenue' : 'Tagesumsatz';
+  String get nextUpLabel => isEn ? 'Next up' : 'Als Nächstes';
+  String get dayFreeLabel => isEn ? 'Open schedule' : 'Freier Tag';
+  String get emptyDaySubtitle => isEn
+      ? 'Tap + to add a walk-in appointment or block time.'
+      : 'Tippen Sie auf +, um einen Walk-In oder eine Sperrzeit einzutragen.';
+  String get todayGroupLabel => isEn ? 'Today' : 'Heute';
+  String get upcomingGroupLabel => isEn ? 'Upcoming' : 'Kommend';
+  String get restOfTodayPreset => isEn ? 'Rest of today' : 'Rest heute';
+  String get tomorrowAllDayPreset => isEn ? 'Tomorrow off' : 'Morgen frei';
+  String get customBlockPreset => isEn ? 'Custom' : 'Benutzerdefiniert';
+  String get monthToggleExpand => isEn ? 'Month' : 'Monat';
+  String get weekToggleCollapse => isEn ? 'Week' : 'Woche';
+  String get cancelledFilterShort => isEn ? 'Cancelled' : 'Storniert';
+  String get swipeToRemoveHint =>
+      isEn ? 'Swipe left on a block to unblock' : 'Nach links wischen zum Aufheben';
 
   // Booking Detail
   String get bookingDetails => isEn ? 'Appointment Details' : 'Termindetails';

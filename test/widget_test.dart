@@ -5,6 +5,7 @@ import 'package:coiffeur4you_owner/core/utils/whatsapp.dart';
 import 'package:coiffeur4you_owner/core/utils/zurich_time.dart';
 import 'package:coiffeur4you_owner/l10n/app_strings.dart';
 import 'package:coiffeur4you_owner/main.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -145,8 +146,17 @@ void main() {
     expect(find.text('Lukas Meyer · +41 79 345 12 88'), findsOneWidget);
 
     // Tap 1-tap Walk-In +30m quick block button
+    await tester.ensureVisible(find.text('+30m'));
     await tester.tap(find.text('+30m'));
     await tester.pumpAndSettle();
+
+    // Verify feedback SnackBar & chronological timeline entry
+    expect(find.textContaining('30 Min. gesperrt'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Walk-In ('),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('Walk-In ('), findsOneWidget);
   });
 }
