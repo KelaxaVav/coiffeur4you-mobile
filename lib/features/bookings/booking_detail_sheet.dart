@@ -1,0 +1,252 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme.dart';
+import '../../core/models/booking.dart';
+import '../../core/utils/whatsapp.dart';
+import '../../core/utils/zurich_time.dart';
+
+Future<void> showBookingDetailSheet(
+  BuildContext context,
+  Booking booking,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: SalonColors.alabaster,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => BookingDetailSheet(booking: booking),
+  );
+}
+
+class BookingDetailSheet extends ConsumerStatefulWidget {
+  const BookingDetailSheet({super.key, required this.booking});
+
+  final Booking booking;
+
+  @override
+  ConsumerState<BookingDetailSheet> createState() => _BookingDetailSheetState();
+}
+
+class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
+  bool _cancelling = false;
+
+  Future<void> _confirmCancel() async {
+    final t = ref.read(stringsProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.cancelConfirmTitle),
+        content: Text(t.cancelConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.keepButton),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: SalonColors.dangerText,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(t.confirmCancelButton),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _cancelling = true);
+    try {
+      await ref.read(firestoreServiceProvider).cancelBooking(widget.booking.id);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.bookingCancelledToast)),
+      );
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = ref.watch(localeProvider);
+    final t = ref.watch(stringsProvider);
+    final bk = widget.booking;
+    final startLabel = formatUtcIsoToZurichHHMM(bk.startTime);
+    final endLabel = formatUtcIsoToZurichHHMM(bk.endTime);
+    final dateLabel = formatZurichDisplayDate(bk.dateKey, locale);
+    final hasPhone =
+        bk.clientPhone.isNotEmpty &&
+        bk.clientPhone.toLowerCase() != 'walk-in';
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: SalonColors.hairline,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    t.bookingDetails,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: SalonColors.espresso,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: bk.isConfirmed
+                        ? SalonColors.emeraldBg
+                        : SalonColors.dangerBg,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    bk.isConfirmed ? t.confirmedLabel : t.cancelledLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: bk.isConfirmed
+                          ? SalonColors.emeraldText
+                          : SalonColors.dangerText,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    _DetailRow(
+                      label: t.serviceLabel,
+                      value:
+                          '${bk.serviceNameFor(locale)} (${bk.serviceDurationMins} min)',
+                    ),
+                    const Divider(height: 20),
+                    _DetailRow(label: t.dateLabel, value: dateLabel),
+                    const Divider(height: 20),
+                    _DetailRow(
+                      label: t.timeLabel,
+                      value: '$startLabel – $endLabel',
+                    ),
+                    const Divider(height: 20),
+                    _DetailRow(
+                      label: t.priceLabel,
+                      value: formatChf(bk.servicePriceChf),
+                    ),
+                    const Divider(height: 20),
+                    _DetailRow(label: t.clientLabel, value: bk.clientName),
+                    if (bk.clientPhone.isNotEmpty) ...[
+                      const Divider(height: 20),
+                      _DetailRow(label: t.phoneLabel, value: bk.clientPhone),
+                    ],
+                    if (bk.clientNote != null &&
+                        bk.clientNote!.trim().isNotEmpty) ...[
+                      const Divider(height: 20),
+                      _DetailRow(label: t.noteLabel, value: bk.clientNote!),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (hasPhone)
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => callClientPhone(bk.clientPhone),
+                      icon: const Icon(Icons.phone_outlined, size: 18),
+                      label: Text(t.callButton),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => openClientWhatsApp(bk),
+                      icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                      label: Text(t.whatsappButton),
+                    ),
+                  ),
+                ],
+              ),
+            if (bk.isConfirmed) ...[
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: _cancelling ? null : _confirmCancel,
+                style: TextButton.styleFrom(
+                  foregroundColor: SalonColors.dangerText,
+                ),
+                icon: const Icon(Icons.cancel_outlined, size: 18),
+                label: Text(t.cancelBookingButton),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: SalonColors.stone),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: SalonColors.espresso,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

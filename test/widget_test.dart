@@ -1,0 +1,126 @@
+import 'package:coiffeur4you_owner/core/models/blocked_slot.dart';
+import 'package:coiffeur4you_owner/core/models/booking.dart';
+import 'package:coiffeur4you_owner/core/utils/whatsapp.dart';
+import 'package:coiffeur4you_owner/core/utils/zurich_time.dart';
+import 'package:coiffeur4you_owner/l10n/app_strings.dart';
+import 'package:coiffeur4you_owner/main.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+void main() {
+  setUpAll(() async {
+    ensureZurichTimezoneInitialized();
+    await Future.wait([
+      initializeDateFormatting('de_CH'),
+      initializeDateFormatting('en_GB'),
+    ]);
+  });
+
+  group('Zurich timezone & CHF formatting', () {
+    test('converts summer CEST (UTC+2) and winter CET (UTC+1) accurately', () {
+      // Summer: 2026-06-15 10:00 Europe/Zurich == 08:00 UTC
+      final summerUtc = zurichWallTimeToUtc('2026-06-15', '10:00');
+      expect(summerUtc.toIso8601String(), '2026-06-15T08:00:00.000Z');
+      expect(formatUtcIsoToZurichHHMM(summerUtc.toIso8601String()), '10:00');
+
+      // Winter: 2026-01-15 10:00 Europe/Zurich == 09:00 UTC
+      final winterUtc = zurichWallTimeToUtc('2026-01-15', '10:00');
+      expect(winterUtc.toIso8601String(), '2026-01-15T09:00:00.000Z');
+      expect(formatUtcIsoToZurichHHMM(winterUtc.toIso8601String()), '10:00');
+    });
+
+    test('detects overlapping intervals accurately', () {
+      final a1 = DateTime.utc(2026, 6, 15, 8, 0);
+      final a2 = DateTime.utc(2026, 6, 15, 9, 0);
+      final b1 = DateTime.utc(2026, 6, 15, 9, 0);
+      final b2 = DateTime.utc(2026, 6, 15, 10, 0);
+      final c1 = DateTime.utc(2026, 6, 15, 8, 30);
+      final c2 = DateTime.utc(2026, 6, 15, 9, 30);
+
+      expect(intervalsOverlap(a1, a2, b1, b2), isFalse); // touching edge
+      expect(intervalsOverlap(a1, a2, c1, c2), isTrue); // overlapping
+    });
+
+    test('formats CHF in Swiss notation', () {
+      expect(formatChf(45), 'CHF 45.–');
+      expect(formatChf(65.5), 'CHF 65.50');
+    });
+  });
+
+  group('Firestore schema serialization', () {
+    test('Booking.toMap emits the exact 19 keys required by firestore.rules', () {
+      final booking = Booking(
+        id: 'bk_01',
+        serviceId: 'herren-schnitt',
+        serviceNameDe: 'Herrenhaarschnitt',
+        serviceNameEn: "Men's Haircut",
+        serviceDurationMins: 35,
+        servicePriceChf: 45,
+        dateKey: '2026-06-15',
+        clientName: 'Lukas Meyer',
+        clientPhone: '+41 79 111 22 33',
+        clientEmail: null,
+        clientNote: 'Fade',
+        startTime: '2026-06-15T08:00:00.000Z',
+        endTime: '2026-06-15T08:35:00.000Z',
+        blockedEndTime: '2026-06-15T08:40:00.000Z',
+        status: 'confirmed',
+        manageToken: 'abc123token',
+        locale: 'de',
+        createdAt: '2026-06-01T10:00:00.000Z',
+        updatedAt: '2026-06-01T10:00:00.000Z',
+      );
+
+      final map = booking.toMap();
+      expect(map.keys.length, 19);
+      expect(Booking.fromMap(map).id, 'bk_01');
+      expect(Booking.fromMap(map).clientName, 'Lukas Meyer');
+    });
+
+    test('BlockedSlot.toMap emits the exact 8 keys required by firestore.rules', () {
+      final slot = BlockedSlot(
+        id: 'blk_01',
+        dateKey: '2026-06-15',
+        startTime: '2026-06-15T12:00:00.000Z',
+        endTime: '2026-06-15T13:00:00.000Z',
+        allDay: false,
+        reason: 'Arzttermin',
+        createdAt: '2026-06-01T10:00:00.000Z',
+        createdBy: 'owner_uid_123',
+      );
+
+      final map = slot.toMap();
+      expect(map.keys.length, 8);
+      expect(BlockedSlot.fromMap(map).reason, 'Arzttermin');
+    });
+  });
+
+  group('WhatsApp & Swiss German localization', () {
+    test('normalizes Swiss mobile numbers to 41...', () {
+      expect(normalizeWhatsAppDigits('079 123 45 67'), '41791234567');
+      expect(normalizeWhatsAppDigits('+41 61 322 32 60'), '41613223260');
+    });
+
+    test('Swiss German UI copy uses ss and contains zero Eszett', () {
+      final de = AppStrings.of('de');
+      final sample = [
+        de.loginTitle,
+        de.loginSubtitle,
+        de.allDayToggle,
+        de.cancelConfirmBody,
+        de.workingHoursSection,
+        de.blocksTitle,
+      ].join(' ');
+      expect(sample.contains('ß'), isFalse);
+    });
+  });
+
+  testWidgets('Renders LoginScreen when Firebase is not yet configured', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: Coiffeur4YouOwnerApp()));
+    await tester.pumpAndSettle();
+    expect(find.text('COIFFEUR 4 YOU'), findsOneWidget);
+  });
+}

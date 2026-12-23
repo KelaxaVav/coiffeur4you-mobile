@@ -1,0 +1,594 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme.dart';
+import '../../core/models/salon_service.dart';
+import '../../core/models/working_hour.dart';
+import '../../core/utils/zurich_time.dart';
+
+class ManageScreen extends ConsumerStatefulWidget {
+  const ManageScreen({super.key});
+
+  @override
+  ConsumerState<ManageScreen> createState() => _ManageScreenState();
+}
+
+class _ManageScreenState extends ConsumerState<ManageScreen> {
+  static const _displayOrder = [1, 2, 3, 4, 5, 6, 0];
+
+  List<WorkingHour>? _hoursDraft;
+  bool _savingHours = false;
+
+  Future<String?> _pickHHMM(String current) async {
+    final parts = current.split(':').map(int.parse).toList();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: parts[0], minute: parts[1]),
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null) return null;
+    return '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _saveWorkingHours(List<WorkingHour> hours) async {
+    final t = ref.read(stringsProvider);
+    setState(() => _savingHours = true);
+    try {
+      await ref.read(firestoreServiceProvider).saveWorkingHours(hours);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.savedToast)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingHours = false);
+    }
+  }
+
+  Future<void> _editService(SalonService? existing) async {
+    final t = ref.read(stringsProvider);
+    final nameDeCtrl = TextEditingController(text: existing?.nameDe ?? '');
+    final nameEnCtrl = TextEditingController(text: existing?.nameEn ?? '');
+    final durCtrl = TextEditingController(
+      text: '${existing?.durationMins ?? 40}',
+    );
+    final bufCtrl = TextEditingController(
+      text: '${existing?.bufferMins ?? 5}',
+    );
+    final priceCtrl = TextEditingController(
+      text: existing != null ? existing.priceChf.toStringAsFixed(0) : '55',
+    );
+    var category = existing?.category ?? 'haircuts';
+    var isActive = existing?.isActive ?? true;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: SalonColors.alabaster,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    existing == null ? t.addServiceButton : t.editServiceTitle,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: SalonColors.espresso,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: nameDeCtrl,
+                    decoration: InputDecoration(labelText: t.nameDeLabel),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nameEnCtrl,
+                    decoration: InputDecoration(labelText: t.nameEnLabel),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    items: const [
+                      DropdownMenuItem(value: 'haircuts', child: Text('Haircuts')),
+                      DropdownMenuItem(value: 'coloring', child: Text('Coloring')),
+                      DropdownMenuItem(value: 'treatments', child: Text('Treatments')),
+                      DropdownMenuItem(value: 'styling', child: Text('Styling')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setSheetState(() => category = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: durCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: t.durationMinsLabel,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: bufCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: t.bufferMinsLabel,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: priceCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: t.priceChfLabel,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(t.activeToggle),
+                    value: isActive,
+                    onChanged: (v) => setSheetState(() => isActive = v),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (existing != null)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: SalonColors.dangerText,
+                          ),
+                          onPressed: () async {
+                            await ref
+                                .read(firestoreServiceProvider)
+                                .deleteService(existing.id);
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                          },
+                          child: Text(t.deleteButton),
+                        ),
+                      const Spacer(),
+                      FilledButton(
+                        onPressed: () async {
+                          final de = nameDeCtrl.text.trim();
+                          final en = nameEnCtrl.text.trim();
+                          if (de.isEmpty || en.isEmpty) return;
+                          final svc = SalonService(
+                            id: existing?.id ?? '',
+                            nameDe: de,
+                            nameEn: en,
+                            descriptionDe: existing?.descriptionDe ?? '',
+                            descriptionEn: existing?.descriptionEn ?? '',
+                            category: category,
+                            durationMins:
+                                (int.tryParse(durCtrl.text) ?? 35).clamp(5, 360),
+                            bufferMins:
+                                (int.tryParse(bufCtrl.text) ?? 5).clamp(0, 60),
+                            priceChf: (double.tryParse(priceCtrl.text) ?? 0)
+                                .clamp(0, 2000),
+                            sortOrder: existing?.sortOrder ?? 50,
+                            isActive: isActive,
+                          );
+                          await ref
+                              .read(firestoreServiceProvider)
+                              .upsertService(svc);
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                        },
+                        child: Text(t.saveChanges),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _signOut() async {
+    await ref.read(pushServiceProvider).unregisterOnSignOut();
+    await FirebaseAuth.instance.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = ref.watch(localeProvider);
+    final t = ref.watch(stringsProvider);
+    final pushEnabled = ref.watch(pushEnabledProvider);
+    final user = ref.watch(authUserProvider).value;
+    final hoursAsync = ref.watch(workingHoursProvider);
+    final servicesAsync = ref.watch(servicesProvider);
+
+    final hours = _hoursDraft ?? hoursAsync.value ?? const <WorkingHour>[];
+    if (_hoursDraft == null && hoursAsync.value != null) {
+      _hoursDraft = List<WorkingHour>.from(hoursAsync.value!);
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(t.manageTitle)),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        children: [
+          // Notifications & Language Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        pushEnabled
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_off_outlined,
+                        color: pushEnabled
+                            ? SalonColors.emeraldText
+                            : SalonColors.amberText,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.notificationsSection,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: SalonColors.espresso,
+                              ),
+                            ),
+                            Text(
+                              pushEnabled ? t.pushEnabled : t.pushDisabled,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: pushEnabled
+                                    ? SalonColors.emeraldText
+                                    : SalonColors.amberText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!pushEnabled && user != null)
+                        TextButton(
+                          onPressed: () async {
+                            final ok = await ref
+                                .read(pushServiceProvider)
+                                .initializeAndRegister(
+                                  ownerUid: user.uid,
+                                  locale: locale,
+                                );
+                            ref.read(pushEnabledProvider.notifier).setEnabled(ok);
+                          },
+                          child: const Text('OK'),
+                        ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          t.languageLabel,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w500,
+                            color: SalonColors.espresso,
+                          ),
+                        ),
+                      ),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'de', label: Text('DE')),
+                          ButtonSegment(value: 'en', label: Text('EN')),
+                        ],
+                        selected: {locale},
+                        onSelectionChanged: (set) async {
+                          final next = set.first;
+                          await ref
+                              .read(localeProvider.notifier)
+                              .setLocale(next);
+                          if (user != null) {
+                            await ref
+                                .read(pushServiceProvider)
+                                .updateDeviceLocale(
+                                  ownerUid: user.uid,
+                                  locale: next,
+                                );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Working Hours & Daily Breaks
+          Card(
+            child: ExpansionTile(
+              initiallyExpanded: false,
+              title: Text(
+                t.workingHoursSection,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              leading: const Icon(
+                Icons.schedule_outlined,
+                color: SalonColors.champagneDark,
+              ),
+              children: [
+                if (hours.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  )
+                else ...[
+                  for (final dow in _displayOrder)
+                    ...hours
+                        .where((h) => h.dayOfWeek == dow)
+                        .map((day) => _buildDayEditor(day, t)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _savingHours
+                            ? null
+                            : () => _saveWorkingHours(hours),
+                        child: Text(t.saveChanges),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Services & CHF Prices
+          Card(
+            child: ExpansionTile(
+              initiallyExpanded: false,
+              title: Text(
+                t.servicesSection,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              leading: const Icon(
+                Icons.content_cut_outlined,
+                color: SalonColors.champagneDark,
+              ),
+              children: [
+                servicesAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  ),
+                  error: (e, _) => Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(e.toString()),
+                  ),
+                  data: (services) => Column(
+                    children: [
+                      for (final svc in services)
+                        ListTile(
+                          title: Text(
+                            svc.nameFor(locale),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w500,
+                              color: svc.isActive
+                                  ? SalonColors.espresso
+                                  : SalonColors.stone,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${svc.durationMins} min · ${formatChf(svc.priceChf)}',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            onPressed: () => _editService(svc),
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _editService(null),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: Text(t.addServiceButton),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          if (user?.email != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                user!.email!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: SalonColors.stone),
+              ),
+            ),
+
+          OutlinedButton.icon(
+            onPressed: _signOut,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: SalonColors.dangerText,
+              side: const BorderSide(color: SalonColors.dangerText),
+            ),
+            icon: const Icon(Icons.logout, size: 18),
+            label: Text(t.signOutButton),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDayEditor(WorkingHour day, dynamic t) {
+    void updateDay(WorkingHour next) {
+      setState(() {
+        _hoursDraft = (_hoursDraft ?? [])
+            .map((h) => h.dayOfWeek == day.dayOfWeek ? next : h)
+            .toList();
+      });
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t.weekdayNames[day.dayOfWeek] as String,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: SalonColors.espresso,
+                  ),
+                ),
+              ),
+              Switch(
+                value: !day.isOff,
+                onChanged: (isOpen) => updateDay(day.copyWith(isOff: !isOpen)),
+              ),
+            ],
+          ),
+          if (!day.isOff) ...[
+            Row(
+              children: [
+                OutlinedButton(
+                  onPressed: () async {
+                    final picked = await _pickHHMM(day.startTime);
+                    if (picked != null) {
+                      updateDay(day.copyWith(startTime: picked));
+                    }
+                  },
+                  child: Text(day.startTime),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('–'),
+                ),
+                OutlinedButton(
+                  onPressed: () async {
+                    final picked = await _pickHHMM(day.endTime);
+                    if (picked != null) {
+                      updateDay(day.copyWith(endTime: picked));
+                    }
+                  },
+                  child: Text(day.endTime),
+                ),
+                const Spacer(),
+                if (day.breaks.length < 4)
+                  TextButton.icon(
+                    onPressed: () => updateDay(
+                      day.copyWith(
+                        breaks: [
+                          ...day.breaks,
+                          const BreakWindow(
+                            startTime: '12:00',
+                            endTime: '13:15',
+                            label: 'Mittagspause',
+                          ),
+                        ],
+                      ),
+                    ),
+                    icon: const Icon(Icons.coffee_outlined, size: 15),
+                    label: Text(
+                      t.addBreakButton as String,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
+            for (var i = 0; i < day.breaks.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.coffee_outlined,
+                      size: 14,
+                      color: SalonColors.champagneDark,
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      onPressed: () async {
+                        final picked = await _pickHHMM(day.breaks[i].startTime);
+                        if (picked != null) {
+                          final copy = List<BreakWindow>.from(day.breaks);
+                          copy[i] = copy[i].copyWith(startTime: picked);
+                          updateDay(day.copyWith(breaks: copy));
+                        }
+                      },
+                      child: Text(day.breaks[i].startTime),
+                    ),
+                    const Text('–'),
+                    TextButton(
+                      onPressed: () async {
+                        final picked = await _pickHHMM(day.breaks[i].endTime);
+                        if (picked != null) {
+                          final copy = List<BreakWindow>.from(day.breaks);
+                          copy[i] = copy[i].copyWith(endTime: picked);
+                          updateDay(day.copyWith(breaks: copy));
+                        }
+                      },
+                      child: Text(day.breaks[i].endTime),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () {
+                        final copy = List<BreakWindow>.from(day.breaks)
+                          ..removeAt(i);
+                        updateDay(day.copyWith(breaks: copy));
+                      },
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          const Divider(),
+        ],
+      ),
+    );
+  }
+}
