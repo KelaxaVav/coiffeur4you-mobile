@@ -19,11 +19,13 @@ class SlotConflictException implements Exception {
 abstract class SalonRepository {
   Stream<List<Booking>> watchBookingsForMonth(String monthKey);
   Future<Booking?> getBookingById(String bookingId);
+  Future<List<Booking>> searchBookings(String query);
   Stream<List<BlockedSlot>> watchBlockedSlotsForMonth(String monthKey);
   Stream<List<BlockedSlot>> watchUpcomingBlockedSlots();
   Stream<List<SalonService>> watchServices();
   Stream<List<WorkingHour>> watchWorkingHours();
   Stream<SalonSettings> watchSettings();
+  Stream<bool> watchIsOffline();
 
   Future<Booking> createWalkInBooking({
     required SalonService service,
@@ -33,6 +35,13 @@ abstract class SalonRepository {
     String clientPhone = '',
     String? clientNote,
     String locale = 'de',
+  });
+
+  Future<Booking> rescheduleBooking({
+    required Booking booking,
+    required String newDateKey,
+    required String newStartTimeHHMM,
+    int bufferMins = 5,
   });
 
   Future<void> cancelBooking(String bookingId);

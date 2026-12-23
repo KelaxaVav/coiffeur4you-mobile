@@ -1,0 +1,54 @@
+workflows:
+  ios-release:
+    name: Coiffeur 4 you — iOS TestFlight / Unlisted App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Coiffeur4YouASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: ch.coiffeur4you.owner
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Analyze & run tests
+        script: |
+          flutter analyze
+          flutter test
+      - name: Install CocoaPods
+        script: |
+          find . -name "Podfile" -execdir pod install \;
+      - name: Build signed IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  android-release:
+    name: Coiffeur 4 you — Android Play Store AAB
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      java: 17
+    scripts:
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Analyze & run tests
+        script: |
+          flutter analyze
+          flutter test
+      - name: Build Android App Bundle
+        script: flutter build appbundle --release
+    artifacts:
+      - build/app/outputs/**/*.aab

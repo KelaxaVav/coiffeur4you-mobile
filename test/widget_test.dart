@@ -1,6 +1,7 @@
 import 'package:coiffeur4you_owner/core/models/blocked_slot.dart';
 import 'package:coiffeur4you_owner/core/models/booking.dart';
 import 'package:coiffeur4you_owner/core/models/salon_settings.dart';
+import 'package:coiffeur4you_owner/core/services/demo_salon_repository.dart';
 import 'package:coiffeur4you_owner/core/utils/whatsapp.dart';
 import 'package:coiffeur4you_owner/core/utils/zurich_time.dart';
 import 'package:coiffeur4you_owner/l10n/app_strings.dart';
@@ -108,6 +109,24 @@ void main() {
       expect(map['min_lead_time_mins'], 90);
       expect(SalonSettings.fromMap(map).slotStepMins, 30);
       expect(SalonSettings.fromMap(map).minLeadTimeMins, 90);
+    });
+
+    test('DemoSalonRepository supports search and rescheduling bookings', () async {
+      final repo = DemoSalonRepository();
+      addTearDown(repo.dispose);
+
+      final hits = await repo.searchBookings('Lukas');
+      expect(hits.length, 1);
+      final lukas = hits.first;
+
+      final tomorrow = addDaysToDateKey(todayZurichDateKey(), 1);
+      final moved = await repo.rescheduleBooking(
+        booking: lukas,
+        newDateKey: tomorrow,
+        newStartTimeHHMM: '11:30',
+      );
+      expect(moved.dateKey, tomorrow);
+      expect(formatUtcIsoToZurichHHMM(moved.startTime), '11:30');
     });
   });
 

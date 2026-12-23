@@ -22,6 +22,32 @@ class AppStrings {
   String get passwordLabel => isEn ? 'Password' : 'Passwort';
   String get signInButton => isEn ? 'Sign In' : 'Anmelden';
   String get signingIn => isEn ? 'Signing in …' : 'Anmeldung …';
+  String get forgotPasswordButton =>
+      isEn ? 'Forgot password?' : 'Passwort vergessen?';
+  String get resetPasswordTitle =>
+      isEn ? 'Reset Password' : 'Passwort zurücksetzen';
+  String get resetPasswordBody => isEn
+      ? 'Enter your owner email address and we will send a password reset link.'
+      : 'Geben Sie Ihre Inhaber-E-Mail ein — wir senden Ihnen einen Link zum Zurücksetzen.';
+  String get resetPasswordSent => isEn
+      ? 'Password reset link sent. Check your inbox.'
+      : 'Link zum Zurücksetzen wurde gesendet. Bitte Postfach prüfen.';
+  String get sendResetLinkButton => isEn ? 'Send Link' : 'Link senden';
+  String get offlineBanner => isEn
+      ? 'Offline mode — changes will sync automatically when back online'
+      : 'Offline-Modus — Änderungen werden bei Verbindung automatisch synchronisiert';
+  String get rescheduleButton => isEn ? 'Reschedule' : 'Verschieben';
+  String get rescheduleTitle =>
+      isEn ? 'Reschedule Appointment' : 'Termin verschieben';
+  String get rescheduledToast =>
+      isEn ? 'Appointment rescheduled.' : 'Termin verschoben.';
+  String get searchBookingsTooltip =>
+      isEn ? 'Search bookings' : 'Termine suchen';
+  String get searchBookingsHint => isEn
+      ? 'Search client name, phone, service, or date …'
+      : 'Kundenname, Telefon, Leistung oder Datum …';
+  String get noSearchResults =>
+      isEn ? 'No matching bookings found.' : 'Keine passenden Termine gefunden.';
   String get demoLoginButton =>
       isEn ? 'Demo Login (Coiffeur 4 you)' : 'Demo-Anmeldung (Coiffeur 4 you)';
   String get demoCredentialsHint => isEn

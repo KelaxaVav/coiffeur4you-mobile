@@ -333,6 +333,21 @@ class DemoSalonRepository implements SalonRepository {
   }
 
   @override
+  Future<List<Booking>> searchBookings(String query) async {
+    final q = query.trim().toLowerCase();
+    final items = _bookings.where((b) {
+      if (q.isEmpty) return true;
+      return b.clientName.toLowerCase().contains(q) ||
+          b.clientPhone.toLowerCase().contains(q) ||
+          b.serviceNameDe.toLowerCase().contains(q) ||
+          b.serviceNameEn.toLowerCase().contains(q) ||
+          b.dateKey.contains(q);
+    }).toList()
+      ..sort((a, b) => b.startTime.compareTo(a.startTime));
+    return items.take(50).toList();
+  }
+
+  @override
   Stream<List<BlockedSlot>> watchBlockedSlotsForMonth(String monthKey) {
     final prefix = '$monthKey-';
     return _reactiveStream(() {
@@ -386,6 +401,11 @@ class DemoSalonRepository implements SalonRepository {
   @override
   Stream<SalonSettings> watchSettings() {
     return _reactiveStream(() => _settings);
+  }
+
+  @override
+  Stream<bool> watchIsOffline() {
+    return Stream<bool>.value(false);
   }
 
   @override
@@ -452,6 +472,53 @@ class DemoSalonRepository implements SalonRepository {
     _bookings.add(created);
     _notify();
     return created;
+  }
+
+  @override
+  Future<Booking> rescheduleBooking({
+    required Booking booking,
+    required String newDateKey,
+    required String newStartTimeHHMM,
+    int bufferMins = 5,
+  }) async {
+    final startUtc = zurichWallTimeToUtc(newDateKey, newStartTimeHHMM);
+    final endUtc = startUtc.add(Duration(minutes: booking.serviceDurationMins));
+    final blockedEndUtc = startUtc.add(
+      Duration(minutes: booking.serviceDurationMins + bufferMins),
+    );
+
+    for (final blk in _blocks.where((b) => b.dateKey == newDateKey)) {
+      if (blk.allDay ||
+          intervalsOverlap(startUtc, blockedEndUtc, blk.startUtc, blk.endUtc)) {
+        throw const SlotConflictException('Time overlaps a blocked slot');
+      }
+    }
+
+    for (final existing in _bookings.where(
+      (b) => b.id != booking.id && b.dateKey == newDateKey && b.isConfirmed,
+    )) {
+      if (intervalsOverlap(
+        startUtc,
+        blockedEndUtc,
+        existing.startUtc,
+        existing.blockedEndUtc,
+      )) {
+        throw const SlotConflictException('Time overlaps an existing booking');
+      }
+    }
+
+    final idx = _bookings.indexWhere((b) => b.id == booking.id);
+    if (idx < 0) return booking;
+    final updated = _bookings[idx].copyWith(
+      dateKey: newDateKey,
+      startTime: startUtc.toIso8601String(),
+      endTime: endUtc.toIso8601String(),
+      blockedEndTime: blockedEndUtc.toIso8601String(),
+      updatedAt: DateTime.now().toUtc().toIso8601String(),
+    );
+    _bookings[idx] = updated;
+    _notify();
+    return updated;
   }
 
   @override

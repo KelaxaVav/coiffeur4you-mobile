@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,6 +51,11 @@ final stringsProvider = Provider<AppStrings>((ref) {
 
 const String demoOwnerEmail = 'niro@coiffeur4you.ch';
 const String demoOwnerPassword = 'demo1234';
+
+/// Demo Login is automatically disabled in production release builds unless
+/// explicitly opted in with `--dart-define=ALLOW_DEMO=true`.
+const bool allowDemoLogin =
+    kDebugMode || bool.fromEnvironment('ALLOW_DEMO');
 
 class DemoModeNotifier extends Notifier<bool> {
   @override
@@ -188,4 +194,11 @@ final workingHoursProvider = StreamProvider<List<WorkingHour>>((ref) {
 
 final salonSettingsProvider = StreamProvider<SalonSettings>((ref) {
   return ref.watch(firestoreServiceProvider).watchSettings();
+});
+
+final isOfflineProvider = StreamProvider<bool>((ref) {
+  if (ref.watch(demoModeProvider)) {
+    return Stream<bool>.value(false);
+  }
+  return ref.watch(firestoreServiceProvider).watchIsOffline();
 });

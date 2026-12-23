@@ -57,6 +57,25 @@ class FirestoreService implements SalonRepository {
     return Booking.fromMap(snap.data()!, docId: snap.id);
   }
 
+  @override
+  Future<List<Booking>> searchBookings(String query) async {
+    final q = query.trim().toLowerCase();
+    final snap = await _bookings.get();
+    final items = snap.docs
+        .map((d) => Booking.fromMap(d.data(), docId: d.id))
+        .where((b) {
+          if (q.isEmpty) return true;
+          return b.clientName.toLowerCase().contains(q) ||
+              b.clientPhone.toLowerCase().contains(q) ||
+              b.serviceNameDe.toLowerCase().contains(q) ||
+              b.serviceNameEn.toLowerCase().contains(q) ||
+              b.dateKey.contains(q);
+        })
+        .toList();
+    items.sort((a, b) => b.startTime.compareTo(a.startTime));
+    return items.take(50).toList();
+  }
+
   /// Streams all blocked_slots for a calendar month ("YYYY-MM").
   @override
   Stream<List<BlockedSlot>> watchBlockedSlotsForMonth(String monthKey) {
@@ -147,6 +166,13 @@ class FirestoreService implements SalonRepository {
     });
   }
 
+  @override
+  Stream<bool> watchIsOffline() {
+    return _salonSettings
+        .snapshots(includeMetadataChanges: true)
+        .map((snap) => snap.metadata.isFromCache);
+  }
+
   /// Creates a manual/walk-in booking inside a Firestore transaction while
   /// verifying there are no overlapping confirmed bookings or blocked slots.
   @override
@@ -234,6 +260,75 @@ class FirestoreService implements SalonRepository {
   }
 
   /// Soft-cancels a booking (hard delete is forbidden by `firestore.rules`).
+  @override
+  Future<Booking> rescheduleBooking({
+    required Booking booking,
+    required String newDateKey,
+    required String newStartTimeHHMM,
+    int bufferMins = 5,
+  }) async {
+    final startUtc = zurichWallTimeToUtc(newDateKey, newStartTimeHHMM);
+    final endUtc = startUtc.add(Duration(minutes: booking.serviceDurationMins));
+    final blockedEndUtc = startUtc.add(
+      Duration(minutes: booking.serviceDurationMins + bufferMins),
+    );
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+
+    final dayBookingsSnap = await _bookings
+        .where('date_key', isEqualTo: newDateKey)
+        .get();
+    final dayBlocksSnap = await _blockedSlots
+        .where('date_key', isEqualTo: newDateKey)
+        .get();
+
+    final updated = booking.copyWith(
+      dateKey: newDateKey,
+      startTime: startUtc.toIso8601String(),
+      endTime: endUtc.toIso8601String(),
+      blockedEndTime: blockedEndUtc.toIso8601String(),
+      updatedAt: nowIso,
+    );
+
+    final targetRef = _bookings.doc(booking.id);
+    await _db.runTransaction((tx) async {
+      for (final blockDoc in dayBlocksSnap.docs) {
+        final fresh = await tx.get(blockDoc.reference);
+        if (!fresh.exists || fresh.data() == null) continue;
+        final blk = BlockedSlot.fromMap(fresh.data()!, docId: fresh.id);
+        if (blk.allDay ||
+            intervalsOverlap(startUtc, blockedEndUtc, blk.startUtc, blk.endUtc)) {
+          throw const SlotConflictException('Time overlaps a blocked slot');
+        }
+      }
+
+      for (final bkDoc in dayBookingsSnap.docs) {
+        if (bkDoc.id == booking.id) continue;
+        final fresh = await tx.get(bkDoc.reference);
+        if (!fresh.exists || fresh.data() == null) continue;
+        final existing = Booking.fromMap(fresh.data()!, docId: fresh.id);
+        if (!existing.isConfirmed) continue;
+        if (intervalsOverlap(
+          startUtc,
+          blockedEndUtc,
+          existing.startUtc,
+          existing.blockedEndUtc,
+        )) {
+          throw const SlotConflictException('Time overlaps an existing booking');
+        }
+      }
+
+      tx.update(targetRef, {
+        'date_key': updated.dateKey,
+        'start_time': updated.startTime,
+        'end_time': updated.endTime,
+        'blocked_end_time': updated.blockedEndTime,
+        'updated_at': updated.updatedAt,
+      });
+    });
+
+    return updated;
+  }
+
   @override
   Future<void> cancelBooking(String bookingId) async {
     await _bookings.doc(bookingId).update({

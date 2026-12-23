@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/models/booking.dart';
+import '../../core/services/salon_repository.dart';
 import '../../core/utils/whatsapp.dart';
 import '../../core/utils/zurich_time.dart';
 import '../../core/widgets/salon_ui.dart';
@@ -34,7 +35,67 @@ class BookingDetailSheet extends ConsumerStatefulWidget {
 }
 
 class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
-  bool _cancelling = false;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _reschedule() async {
+    HapticFeedback.lightImpact();
+    final t = ref.read(stringsProvider);
+    final bk = widget.booking;
+    final currentDate = parseDateKey(bk.dateKey);
+
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: currentDate,
+      firstDate: DateTime(2025),
+      lastDate: DateTime(2030),
+    );
+    if (pickedDate == null || !mounted) return;
+
+    final startParts =
+        formatUtcIsoToZurichHHMM(bk.startTime).split(':').map(int.parse).toList();
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: startParts[0], minute: startParts[1]),
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (pickedTime == null || !mounted) return;
+
+    final newDateKey = formatDateKey(pickedDate);
+    final newStartHHMM =
+        '${pickedTime.hour.toString().padLeft(2, '0')}:${pickedTime.minute.toString().padLeft(2, '0')}';
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    try {
+      await ref.read(firestoreServiceProvider).rescheduleBooking(
+            booking: bk,
+            newDateKey: newDateKey,
+            newStartTimeHHMM: newStartHHMM,
+          );
+      if (!mounted) return;
+      ref.read(selectedDateProvider.notifier).select(newDateKey);
+      ref
+          .read(focusedMonthProvider.notifier)
+          .setMonth(newDateKey.substring(0, 7));
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.rescheduledToast)),
+      );
+    } on SlotConflictException {
+      if (mounted) setState(() => _error = t.slotTakenError);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _confirmCancel() async {
     HapticFeedback.mediumImpact();
@@ -65,7 +126,7 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
 
     if (confirmed != true || !mounted) return;
 
-    setState(() => _cancelling = true);
+    setState(() => _busy = true);
     try {
       await ref.read(firestoreServiceProvider).cancelBooking(widget.booking.id);
       if (!mounted) return;
@@ -74,7 +135,7 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
         SnackBar(content: Text(t.bookingCancelledToast)),
       );
     } finally {
-      if (mounted) setState(() => _cancelling = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -199,6 +260,24 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_error != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: SalonColors.dangerBg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: SalonColors.dangerBorder),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: SalonColors.dangerText,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (hasPhone)
               Row(
                 children: [
@@ -230,14 +309,28 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
               ),
             if (bk.isConfirmed) ...[
               const SizedBox(height: 10),
-              TextButton.icon(
-                onPressed: _cancelling ? null : _confirmCancel,
-                style: TextButton.styleFrom(
-                  foregroundColor: SalonColors.dangerText,
-                  minimumSize: const Size(48, 44),
-                ),
-                icon: const Icon(Icons.cancel_outlined, size: 18),
-                label: Text(t.cancelBookingButton),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _reschedule,
+                      icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                      label: Text(t.rescheduleButton),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextButton.icon(
+                      onPressed: _busy ? null : _confirmCancel,
+                      style: TextButton.styleFrom(
+                        foregroundColor: SalonColors.dangerText,
+                        minimumSize: const Size(48, 48),
+                      ),
+                      icon: const Icon(Icons.cancel_outlined, size: 18),
+                      label: Text(t.cancelBookingButton),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],

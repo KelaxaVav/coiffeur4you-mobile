@@ -14,6 +14,7 @@ import '../../core/utils/zurich_time.dart';
 import '../../core/widgets/salon_ui.dart';
 import '../blocks/create_block_sheet.dart';
 import '../bookings/booking_detail_sheet.dart';
+import '../bookings/booking_search_sheet.dart';
 import '../bookings/create_walkin_sheet.dart';
 
 class AgendaScreen extends ConsumerStatefulWidget {
@@ -298,6 +299,19 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                           ),
                         ),
                       ),
+                    IconButton.filledTonal(
+                      tooltip: t.searchBookingsTooltip,
+                      style: IconButton.styleFrom(
+                        backgroundColor: SalonColors.surfaceSubtle,
+                        foregroundColor: SalonColors.espresso,
+                      ),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        showBookingSearchSheet(context);
+                      },
+                      icon: const Icon(Icons.search_rounded, size: 20),
+                    ),
+                    const SizedBox(width: 6),
                     IconButton.filledTonal(
                       tooltip: _monthExpanded
                           ? t.weekToggleCollapse

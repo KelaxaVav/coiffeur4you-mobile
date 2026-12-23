@@ -75,6 +75,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         .length;
     final upcomingBlocksCount =
         (ref.watch(upcomingBlocksProvider).value ?? const []).length;
+    final isOffline = ref.watch(isOfflineProvider).value ?? false;
 
     ref.listen<PendingNotificationTarget?>(pendingNotificationProvider, (
       prev,
@@ -92,7 +93,54 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ];
 
     return Scaffold(
-      body: IndexedStack(index: _tabIndex, children: pages),
+      body: Column(
+        children: [
+          if (isOffline)
+            Material(
+              color: SalonColors.amberBg,
+              child: SafeArea(
+                bottom: false,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: SalonColors.amberBorder),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_rounded,
+                        size: 14,
+                        color: SalonColors.amberText,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          t.offlineBanner,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: SalonColors.amberText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: IndexedStack(index: _tabIndex, children: pages),
+          ),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: SalonColors.hairline)),

@@ -35,13 +35,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text;
 
-    if (email == demoOwnerEmail && password == demoOwnerPassword) {
+    if (allowDemoLogin &&
+        email == demoOwnerEmail &&
+        password == demoOwnerPassword) {
       ref.read(demoModeProvider.notifier).enterDemo();
       return;
     }
 
     if (!ref.read(firebaseConfiguredProvider)) {
-      setState(() => _error = t.demoCredentialsHint);
+      setState(
+        () => _error = allowDemoLogin
+            ? t.demoCredentialsHint
+            : t.firebaseNotConfiguredBody,
+      );
       return;
     }
 
@@ -80,10 +86,72 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _signInDemo() {
+    if (!allowDemoLogin) return;
     HapticFeedback.mediumImpact();
     _emailController.text = demoOwnerEmail;
     _passwordController.text = demoOwnerPassword;
     ref.read(demoModeProvider.notifier).enterDemo();
+  }
+
+  Future<void> _showForgotPasswordDialog() async {
+    final t = ref.read(stringsProvider);
+    final resetCtrl = TextEditingController(text: _emailController.text.trim());
+    final confirmedEmail = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: SalonColors.surfaceElevated,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(t.resetPasswordTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              t.resetPasswordBody,
+              style: const TextStyle(fontSize: 13, color: SalonColors.stone),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: resetCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: t.emailLabel),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(t.cancelButton),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(48, 44)),
+            onPressed: () => Navigator.of(ctx).pop(resetCtrl.text.trim()),
+            child: Text(t.sendResetLinkButton),
+          ),
+        ],
+      ),
+    );
+    resetCtrl.dispose();
+
+    if (confirmedEmail == null || !confirmedEmail.contains('@') || !mounted) {
+      return;
+    }
+
+    if (!ref.read(firebaseConfiguredProvider)) {
+      setState(() => _error = t.firebaseNotConfiguredBody);
+      return;
+    }
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: confirmedEmail);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t.resetPasswordSent)),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _error = e.message ?? e.code);
+    }
   }
 
   @override
@@ -294,64 +362,83 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 _loading ? t.signingIn : t.signInButton,
                               ),
                             ),
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed:
+                                    _loading ? null : _showForgotPasswordDialog,
+                                child: Text(
+                                  t.forgotPasswordButton,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: SalonColors.stone,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 14),
+                  if (allowDemoLogin) ...[
+                    const SizedBox(height: 14),
 
-                  // Dedicated Interactive Demo Card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: SalonColors.champagneSoft.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: SalonColors.champagne),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 16,
+                    // Dedicated Interactive Demo Card (debug / staging only)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: SalonColors.champagneSoft.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: SalonColors.champagne),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 16,
+                                color: SalonColors.champagneDark,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                t.demoModeBadge,
+                                style: SalonTypography.eyebrow,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            t.demoCredentialsHint,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: SalonColors.stone,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: SalonColors.surfaceElevated,
+                              side: const BorderSide(
+                                color: SalonColors.champagne,
+                              ),
+                            ),
+                            onPressed: _loading ? null : _signInDemo,
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 20,
                               color: SalonColors.champagneDark,
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              t.demoModeBadge,
-                              style: SalonTypography.eyebrow,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          t.demoCredentialsHint,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: SalonColors.stone,
+                            label: Text(t.demoLoginButton),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: SalonColors.surfaceElevated,
-                            side: const BorderSide(color: SalonColors.champagne),
-                          ),
-                          onPressed: _loading ? null : _signInDemo,
-                          icon: const Icon(
-                            Icons.play_arrow_rounded,
-                            size: 20,
-                            color: SalonColors.champagneDark,
-                          ),
-                          label: Text(t.demoLoginButton),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
 
                   if (!firebaseReady) ...[
                     const SizedBox(height: 14),
