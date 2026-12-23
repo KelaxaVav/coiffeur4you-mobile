@@ -6,10 +6,10 @@ import 'package:coiffeur4you_owner/core/utils/whatsapp.dart';
 import 'package:coiffeur4you_owner/core/utils/zurich_time.dart';
 import 'package:coiffeur4you_owner/l10n/app_strings.dart';
 import 'package:coiffeur4you_owner/main.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   setUpAll(() async {
@@ -177,5 +177,26 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.textContaining('Walk-In ('), findsOneWidget);
+  });
+
+  testWidgets('Agenda renders with zero RenderFlex overflow on narrow 360dp phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ProviderScope(child: Coiffeur4YouOwnerApp()));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Demo-Anmeldung (Coiffeur 4 you)'));
+    await tester.tap(find.text('Demo-Anmeldung (Coiffeur 4 you)'));
+    await tester.pumpAndSettle();
+
+    // Tap next week arrow so the "Heute" button is also visible in the header
+    await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Heute'), findsOneWidget);
   });
 }

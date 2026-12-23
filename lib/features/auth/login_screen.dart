@@ -171,27 +171,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: SalonColors.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: const Text(
-                          'BASEL · ST. JOHANN',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.4,
-                            color: SalonColors.stone,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: SalonColors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Text(
+                            'BASEL · ST. JOHANN',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.4,
+                              color: SalonColors.stone,
+                            ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       SegmentedButton<String>(
                         showSelectedIcon: false,
                         segments: const [
@@ -238,16 +242,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                       const SizedBox(width: 14),
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('COIFFEUR 4 YOU', style: SalonTypography.eyebrow),
-                          SizedBox(height: 2),
-                          Text(
-                            'Owner Studio',
-                            style: SalonTypography.displayTitle,
-                          ),
-                        ],
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'COIFFEUR 4 YOU',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SalonTypography.eyebrow,
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Owner Studio',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SalonTypography.displayTitle,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

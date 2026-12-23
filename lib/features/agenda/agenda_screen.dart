@@ -232,9 +232,13 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                         children: [
                           Row(
                             children: [
-                              const Text(
-                                'COIFFEUR 4 YOU',
-                                style: SalonTypography.eyebrow,
+                              const Flexible(
+                                child: Text(
+                                  'COIFFEUR 4 YOU',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: SalonTypography.eyebrow,
+                                ),
                               ),
                               if (isDemo) ...[
                                 const SizedBox(width: 8),
@@ -256,17 +260,23 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  monthTitle,
-                                  style: SalonTypography.displayTitle,
+                                Flexible(
+                                  child: Text(
+                                    monthTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: SalonTypography.displayTitle.copyWith(
+                                      fontSize: 22,
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(width: 4),
+                                const SizedBox(width: 2),
                                 Icon(
                                   _monthExpanded
                                       ? Icons.keyboard_arrow_up_rounded
                                       : Icons.keyboard_arrow_down_rounded,
                                   color: SalonColors.stone,
-                                  size: 24,
+                                  size: 22,
                                 ),
                               ],
                             ),
@@ -274,6 +284,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     if (selectedDateKey != todayKey)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
@@ -282,11 +293,13 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                           style: TextButton.styleFrom(
                             backgroundColor: SalonColors.champagneSoft,
                             foregroundColor: SalonColors.espresso,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
+                              horizontal: 10,
                               vertical: 8,
                             ),
                           ),
@@ -477,12 +490,16 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 2, 16, 10),
                 child: Row(
                   children: [
-                    Text(
-                      formatZurichDisplayDate(selectedDateKey, locale),
-                      style: SalonTypography.sectionTitle,
+                    Expanded(
+                      child: Text(
+                        formatZurichDisplayDate(selectedDateKey, locale),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SalonTypography.sectionTitle,
+                      ),
                     ),
-                    const Spacer(),
-                    if (cancelledCount > 0)
+                    if (cancelledCount > 0) ...[
+                      const SizedBox(width: 8),
                       FilterChip(
                         visualDensity: VisualDensity.compact,
                         label: Text(
@@ -495,6 +512,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                           setState(() => _showCancelled = v);
                         },
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -637,12 +655,17 @@ class _DayHeroCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Spacer(),
-              Text(
-                dateLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: SalonColors.alabaster.withValues(alpha: 0.7),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  dateLabel,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: SalonColors.alabaster.withValues(alpha: 0.7),
+                  ),
                 ),
               ),
             ],
