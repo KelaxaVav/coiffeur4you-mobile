@@ -8,16 +8,11 @@ import '../models/salon_service.dart';
 import '../models/salon_settings.dart';
 import '../models/working_hour.dart';
 import '../utils/zurich_time.dart';
+import 'salon_repository.dart';
 
-class SlotConflictException implements Exception {
-  const SlotConflictException([this.message = 'Slot is already taken or blocked']);
-  final String message;
+export 'salon_repository.dart' show SlotConflictException;
 
-  @override
-  String toString() => message;
-}
-
-class FirestoreService {
+class FirestoreService implements SalonRepository {
   FirestoreService({FirebaseFirestore? firestore})
       : _db = firestore ?? FirebaseFirestore.instance;
 
@@ -37,6 +32,7 @@ class FirestoreService {
       _db.collection('settings').doc('salon');
 
   /// Streams all bookings within a calendar month ("YYYY-MM") ordered by start_time.
+  @override
   Stream<List<Booking>> watchBookingsForMonth(String monthKey) {
     final startKey = '$monthKey-01';
     final endKey = '$monthKey-31';
@@ -54,6 +50,7 @@ class FirestoreService {
   }
 
   /// Fetches a single booking by ID (used when tapping a push notification).
+  @override
   Future<Booking?> getBookingById(String bookingId) async {
     final snap = await _bookings.doc(bookingId).get();
     if (!snap.exists || snap.data() == null) return null;
@@ -61,6 +58,7 @@ class FirestoreService {
   }
 
   /// Streams all blocked_slots for a calendar month ("YYYY-MM").
+  @override
   Stream<List<BlockedSlot>> watchBlockedSlotsForMonth(String monthKey) {
     final startKey = '$monthKey-01';
     final endKey = '$monthKey-31';
@@ -81,6 +79,7 @@ class FirestoreService {
   }
 
   /// Streams upcoming blocked_slots from today onward.
+  @override
   Stream<List<BlockedSlot>> watchUpcomingBlockedSlots() {
     final todayKey = todayZurichDateKey();
     return _blockedSlots
@@ -99,6 +98,7 @@ class FirestoreService {
   }
 
   /// Streams all salon services sorted by `sort_order`.
+  @override
   Stream<List<SalonService>> watchServices() {
     return _services.snapshots().map((snap) {
       final items = snap.docs
@@ -113,6 +113,7 @@ class FirestoreService {
   }
 
   /// Streams all 7 working hour documents sorted 0..6.
+  @override
   Stream<List<WorkingHour>> watchWorkingHours() {
     return _workingHours.snapshots().map((snap) {
       final map = <int, WorkingHour>{
@@ -138,6 +139,7 @@ class FirestoreService {
     });
   }
 
+  @override
   Stream<SalonSettings> watchSettings() {
     return _salonSettings.snapshots().map((snap) {
       if (!snap.exists || snap.data() == null) return SalonSettings.fallback;
@@ -147,6 +149,7 @@ class FirestoreService {
 
   /// Creates a manual/walk-in booking inside a Firestore transaction while
   /// verifying there are no overlapping confirmed bookings or blocked slots.
+  @override
   Future<Booking> createWalkInBooking({
     required SalonService service,
     required String dateKey,
@@ -231,6 +234,7 @@ class FirestoreService {
   }
 
   /// Soft-cancels a booking (hard delete is forbidden by `firestore.rules`).
+  @override
   Future<void> cancelBooking(String bookingId) async {
     await _bookings.doc(bookingId).update({
       'status': 'cancelled',
@@ -239,6 +243,7 @@ class FirestoreService {
   }
 
   /// Creates one or more blocked_slots (single day or multi-day vacation range).
+  @override
   Future<List<BlockedSlot>> createBlockedSlots({
     required String startDateKey,
     String? endDateKey,
@@ -295,10 +300,12 @@ class FirestoreService {
     return created;
   }
 
+  @override
   Future<void> deleteBlockedSlot(String blockId) async {
     await _blockedSlots.doc(blockId).delete();
   }
 
+  @override
   Future<void> saveWorkingHours(List<WorkingHour> hours) async {
     final batch = _db.batch();
     for (final hr in hours) {
@@ -307,6 +314,7 @@ class FirestoreService {
     await batch.commit();
   }
 
+  @override
   Future<void> upsertService(SalonService service) async {
     final id = service.id.isNotEmpty ? service.id : _slugifyServiceId(service.nameDe);
     final toSave = SalonService(
@@ -325,11 +333,13 @@ class FirestoreService {
     await _services.doc(id).set(toSave.toMap());
   }
 
+  @override
   Future<void> deleteService(String serviceId) async {
     await _services.doc(serviceId).delete();
   }
 
   /// Registers or updates the owner's FCM push token in `owner_devices/{token}`.
+  @override
   Future<void> registerOwnerDevice({
     required String token,
     required String platform,
@@ -347,6 +357,7 @@ class FirestoreService {
     });
   }
 
+  @override
   Future<void> unregisterOwnerDevice(String token) async {
     if (token.isEmpty) return;
     await _ownerDevices.doc(token).delete();

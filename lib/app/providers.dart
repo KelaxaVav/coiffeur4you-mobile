@@ -6,8 +6,10 @@ import '../core/models/blocked_slot.dart';
 import '../core/models/booking.dart';
 import '../core/models/salon_service.dart';
 import '../core/models/working_hour.dart';
+import '../core/services/demo_salon_repository.dart';
 import '../core/services/firestore_service.dart';
 import '../core/services/push_notification_service.dart';
+import '../core/services/salon_repository.dart';
 import '../core/utils/zurich_time.dart';
 import '../firebase_options.dart';
 import '../l10n/app_strings.dart';
@@ -45,13 +47,39 @@ final stringsProvider = Provider<AppStrings>((ref) {
   return AppStrings.of(ref.watch(localeProvider));
 });
 
+const String demoOwnerEmail = 'niro@coiffeur4you.ch';
+const String demoOwnerPassword = 'demo1234';
+
+class DemoModeNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void enterDemo() => state = true;
+  void exitDemo() => state = false;
+}
+
+final demoModeProvider = NotifierProvider<DemoModeNotifier, bool>(
+  DemoModeNotifier.new,
+);
+
+final demoRepositoryProvider = Provider<DemoSalonRepository>((ref) {
+  final repo = DemoSalonRepository();
+  ref.onDispose(repo.dispose);
+  return repo;
+});
+
 final firebaseConfiguredProvider = Provider<bool>(
   (ref) => DefaultFirebaseOptions.isConfigured,
 );
 
-final firestoreServiceProvider = Provider<FirestoreService>(
-  (ref) => FirestoreService(),
-);
+/// Active repository: uses [DemoSalonRepository] in Demo Mode and
+/// [FirestoreService] when signed in with a real Firebase owner account.
+final firestoreServiceProvider = Provider<SalonRepository>((ref) {
+  if (ref.watch(demoModeProvider)) {
+    return ref.watch(demoRepositoryProvider);
+  }
+  return FirestoreService();
+});
 
 class PendingNotificationTarget {
   const PendingNotificationTarget({required this.bookingId, this.dateKey});

@@ -125,7 +125,10 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
     });
 
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid ?? 'owner-app';
+      final isDemo = ref.read(demoModeProvider);
+      final uid = isDemo
+          ? 'demo-owner'
+          : (FirebaseAuth.instance.currentUser?.uid ?? 'owner-app');
       await ref.read(firestoreServiceProvider).createBlockedSlots(
             startDateKey: _startDateKey,
             endDateKey: _endDateKey,

@@ -55,6 +55,10 @@ class _AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(demoModeProvider)) {
+      return const HomeShell(user: null, isDemo: true);
+    }
+
     final firebaseConfigured = ref.watch(firebaseConfiguredProvider);
     if (!firebaseConfigured) {
       return const LoginScreen();

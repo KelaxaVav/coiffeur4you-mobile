@@ -213,6 +213,10 @@ class _ManageScreenState extends ConsumerState<ManageScreen> {
   }
 
   Future<void> _signOut() async {
+    if (ref.read(demoModeProvider)) {
+      ref.read(demoModeProvider.notifier).exitDemo();
+      return;
+    }
     await ref.read(pushServiceProvider).unregisterOnSignOut();
     await FirebaseAuth.instance.signOut();
   }
@@ -221,8 +225,9 @@ class _ManageScreenState extends ConsumerState<ManageScreen> {
   Widget build(BuildContext context) {
     final locale = ref.watch(localeProvider);
     final t = ref.watch(stringsProvider);
+    final isDemo = ref.watch(demoModeProvider);
     final pushEnabled = ref.watch(pushEnabledProvider);
-    final user = ref.watch(authUserProvider).value;
+    final user = isDemo ? null : ref.watch(authUserProvider).value;
     final hoursAsync = ref.watch(workingHoursProvider);
     final servicesAsync = ref.watch(servicesProvider);
 
@@ -266,12 +271,18 @@ class _ManageScreenState extends ConsumerState<ManageScreen> {
                               ),
                             ),
                             Text(
-                              pushEnabled ? t.pushEnabled : t.pushDisabled,
+                              isDemo
+                                  ? t.demoPushInfo
+                                  : (pushEnabled
+                                      ? t.pushEnabled
+                                      : t.pushDisabled),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: pushEnabled
-                                    ? SalonColors.emeraldText
-                                    : SalonColors.amberText,
+                                color: isDemo
+                                    ? SalonColors.champagneDark
+                                    : (pushEnabled
+                                        ? SalonColors.emeraldText
+                                        : SalonColors.amberText),
                               ),
                             ),
                           ],
@@ -436,11 +447,11 @@ class _ManageScreenState extends ConsumerState<ManageScreen> {
           ),
           const SizedBox(height: 20),
 
-          if (user?.email != null)
+          if (isDemo || user?.email != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
-                user!.email!,
+                isDemo ? '$demoOwnerEmail (${t.demoModeBadge})' : user!.email!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, color: SalonColors.stone),
               ),

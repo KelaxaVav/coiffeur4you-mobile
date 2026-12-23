@@ -9,9 +9,10 @@ import '../features/settings/manage_screen.dart';
 import 'providers.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
-  const HomeShell({super.key, required this.user});
+  const HomeShell({super.key, required this.user, this.isDemo = false});
 
-  final User user;
+  final User? user;
+  final bool isDemo;
 
   @override
   ConsumerState<HomeShell> createState() => _HomeShellState();
@@ -23,14 +24,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(_initPushNotifications);
+    if (!widget.isDemo && widget.user != null) {
+      Future.microtask(_initPushNotifications);
+    }
   }
 
   Future<void> _initPushNotifications() async {
+    final user = widget.user;
+    if (user == null) return;
     final locale = ref.read(localeProvider);
     final granted = await ref
         .read(pushServiceProvider)
-        .initializeAndRegister(ownerUid: widget.user.uid, locale: locale);
+        .initializeAndRegister(ownerUid: user.uid, locale: locale);
     if (mounted) {
       ref.read(pushEnabledProvider.notifier).setEnabled(granted);
     }

@@ -1,3 +1,6 @@
+// table_calendar 3.3.0 still requires a legacy flutter/material Material ancestor
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as flutter_material show Material;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -86,6 +89,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
   Widget build(BuildContext context) {
     final locale = ref.watch(localeProvider);
     final t = ref.watch(stringsProvider);
+    final isDemo = ref.watch(demoModeProvider);
     final selectedDateKey = ref.watch(selectedDateProvider);
     final selectedDate = parseDateKey(selectedDateKey);
 
@@ -120,7 +124,34 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Coiffeur 4 you'),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Coiffeur 4 you'),
+                if (isDemo) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: SalonColors.amberBg,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: SalonColors.champagne),
+                    ),
+                    child: const Text(
+                      'DEMO',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: SalonColors.amberText,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
             Text(
               formatZurichDisplayDate(selectedDateKey, locale),
               style: const TextStyle(
@@ -154,10 +185,11 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
       body: Column(
         children: [
           // Calendar Strip / Month Toggle
-          Container(
+          flutter_material.Material(
             color: Colors.white,
-            padding: const EdgeInsets.only(bottom: 8),
-            child: TableCalendar<Object>(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TableCalendar<Object>(
               locale: locale == 'en' ? 'en_GB' : 'de_CH',
               firstDay: DateTime.utc(2025, 1, 1),
               lastDay: DateTime.utc(2030, 12, 31),
@@ -220,6 +252,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                 ),
               ),
             ),
+          ),
           ),
           const Divider(height: 1),
 

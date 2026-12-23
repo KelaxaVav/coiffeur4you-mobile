@@ -22,6 +22,15 @@ class AppStrings {
   String get passwordLabel => isEn ? 'Password' : 'Passwort';
   String get signInButton => isEn ? 'Sign In' : 'Anmelden';
   String get signingIn => isEn ? 'Signing in …' : 'Anmeldung …';
+  String get demoLoginButton =>
+      isEn ? 'Demo Login (Coiffeur 4 you)' : 'Demo-Anmeldung (Coiffeur 4 you)';
+  String get demoCredentialsHint => isEn
+      ? 'Demo credentials: niro@coiffeur4you.ch / demo1234'
+      : 'Demo-Zugangsdaten: niro@coiffeur4you.ch / demo1234';
+  String get demoModeBadge => isEn ? 'DEMO MODE' : 'DEMO-MODUS';
+  String get demoPushInfo => isEn
+      ? 'Demo mode active (local sample data — push alerts activate after Firebase setup)'
+      : 'Demo-Modus aktiv (lokale Beispieldaten — Push aktiv nach Firebase-Setup)';
   String get notOwnerError => isEn
       ? 'This account does not have salon owner permissions (owner claim missing).'
       : 'Dieses Konto hat keine Inhaber-Berechtigung (owner-Claim fehlt).';

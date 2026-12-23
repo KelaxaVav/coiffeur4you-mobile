@@ -5,7 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-import 'firestore_service.dart';
+import 'salon_repository.dart';
 
 const String bookingNotificationChannelId = 'coiffeur4you_bookings';
 const String bookingNotificationChannelName = 'Buchungen / Bookings';
@@ -23,7 +23,7 @@ class PushNotificationService {
     required this.onBookingTapped,
   });
 
-  final FirestoreService firestoreService;
+  final SalonRepository firestoreService;
   final void Function(String bookingId, String? dateKey) onBookingTapped;
 
   final FlutterLocalNotificationsPlugin _localNotifications =

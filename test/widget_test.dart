@@ -116,11 +116,18 @@ void main() {
     });
   });
 
-  testWidgets('Renders LoginScreen when Firebase is not yet configured', (
+  testWidgets('Renders LoginScreen and enters Demo Mode on tap', (
     tester,
   ) async {
     await tester.pumpWidget(const ProviderScope(child: Coiffeur4YouOwnerApp()));
     await tester.pumpAndSettle();
     expect(find.text('COIFFEUR 4 YOU'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Demo-Anmeldung (Coiffeur 4 you)'));
+    await tester.tap(find.text('Demo-Anmeldung (Coiffeur 4 you)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('DEMO'), findsOneWidget);
+    expect(find.text('Lukas Meyer · +41 79 345 12 88'), findsOneWidget);
   });
 }

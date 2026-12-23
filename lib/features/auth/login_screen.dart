@@ -30,6 +30,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final t = ref.read(stringsProvider);
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+
+    // Allow built-in demo credentials to sign in immediately without Firebase
+    if (email == demoOwnerEmail && password == demoOwnerPassword) {
+      ref.read(demoModeProvider.notifier).enterDemo();
+      return;
+    }
+
+    if (!ref.read(firebaseConfiguredProvider)) {
+      setState(() => _error = t.demoCredentialsHint);
+      return;
+    }
 
     setState(() {
       _loading = true;
@@ -38,8 +51,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     try {
       final credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
+        email: email,
+        password: password,
       );
       final user = credential.user;
       if (user == null) {
@@ -65,6 +78,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  void _signInDemo() {
+    _emailController.text = demoOwnerEmail;
+    _passwordController.text = demoOwnerPassword;
+    ref.read(demoModeProvider.notifier).enterDemo();
   }
 
   @override
@@ -242,16 +261,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 }
                                 return null;
                               },
-                              onFieldSubmitted: (_) =>
-                                  firebaseReady ? _submit() : null,
+                              onFieldSubmitted: (_) => _submit(),
                             ),
                             const SizedBox(height: 20),
                             FilledButton(
-                              onPressed: (!firebaseReady || _loading)
-                                  ? null
-                                  : _submit,
+                              onPressed: _loading ? null : _submit,
                               child: Text(
                                 _loading ? t.signingIn : t.signInButton,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _loading ? null : _signInDemo,
+                              icon: const Icon(
+                                Icons.play_circle_outline,
+                                size: 18,
+                                color: SalonColors.champagneDark,
+                              ),
+                              label: Text(t.demoLoginButton),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              t.demoCredentialsHint,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: SalonColors.stone,
                               ),
                             ),
                           ],
