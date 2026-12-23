@@ -1,5 +1,6 @@
 import 'package:coiffeur4you_owner/core/models/blocked_slot.dart';
 import 'package:coiffeur4you_owner/core/models/booking.dart';
+import 'package:coiffeur4you_owner/core/models/salon_settings.dart';
 import 'package:coiffeur4you_owner/core/utils/whatsapp.dart';
 import 'package:coiffeur4you_owner/core/utils/zurich_time.dart';
 import 'package:coiffeur4you_owner/l10n/app_strings.dart';
@@ -94,6 +95,19 @@ void main() {
       expect(map.keys.length, 8);
       expect(BlockedSlot.fromMap(map).reason, 'Arzttermin');
     });
+
+    test('SalonSettings.toMap emits the 17 keys including booking window fields', () {
+      final settings = SalonSettings.fallback.copyWith(
+        slotStepMins: 30,
+        minLeadTimeMins: 90,
+      );
+      final map = settings.toMap();
+      expect(map.keys.length, 17);
+      expect(map['slot_step_mins'], 30);
+      expect(map['min_lead_time_mins'], 90);
+      expect(SalonSettings.fromMap(map).slotStepMins, 30);
+      expect(SalonSettings.fromMap(map).minLeadTimeMins, 90);
+    });
   });
 
   group('WhatsApp & Swiss German localization', () {
@@ -129,5 +143,10 @@ void main() {
 
     expect(find.text('DEMO'), findsOneWidget);
     expect(find.text('Lukas Meyer · +41 79 345 12 88'), findsOneWidget);
+
+    // Tap 1-tap Walk-In +30m quick block button
+    await tester.tap(find.text('+30m'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Walk-In ('), findsOneWidget);
   });
 }

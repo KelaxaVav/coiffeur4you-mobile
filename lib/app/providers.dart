@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/models/blocked_slot.dart';
 import '../core/models/booking.dart';
 import '../core/models/salon_service.dart';
+import '../core/models/salon_settings.dart';
 import '../core/models/working_hour.dart';
 import '../core/services/demo_salon_repository.dart';
 import '../core/services/firestore_service.dart';
@@ -183,4 +184,8 @@ final servicesProvider = StreamProvider<List<SalonService>>((ref) {
 
 final workingHoursProvider = StreamProvider<List<WorkingHour>>((ref) {
   return ref.watch(firestoreServiceProvider).watchWorkingHours();
+});
+
+final salonSettingsProvider = StreamProvider<SalonSettings>((ref) {
+  return ref.watch(firestoreServiceProvider).watchSettings();
 });

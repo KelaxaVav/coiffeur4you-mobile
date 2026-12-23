@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/models/salon_service.dart';
+import '../../core/models/salon_settings.dart';
 import '../../core/models/working_hour.dart';
 import '../../core/utils/zurich_time.dart';
 
@@ -230,6 +231,8 @@ class _ManageScreenState extends ConsumerState<ManageScreen> {
     final user = isDemo ? null : ref.watch(authUserProvider).value;
     final hoursAsync = ref.watch(workingHoursProvider);
     final servicesAsync = ref.watch(servicesProvider);
+    final settings =
+        ref.watch(salonSettingsProvider).value ?? SalonSettings.fallback;
 
     final hours = _hoursDraft ?? hoursAsync.value ?? const <WorkingHour>[];
     if (_hoursDraft == null && hoursAsync.value != null) {
@@ -343,6 +346,101 @@ class _ManageScreenState extends ConsumerState<ManageScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // Booking Window & Lead Time Settings
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.timer_outlined,
+                        color: SalonColors.champagneDark,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        t.bookingWindowSection,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: SalonColors.espresso,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    t.slotStepTitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: SalonColors.stone,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final mins in const [15, 30, 45, 60])
+                        ChoiceChip(
+                          label: Text('$mins ${t.minShort}'),
+                          selected: settings.slotStepMins == mins,
+                          onSelected: (_) async {
+                            await ref
+                                .read(firestoreServiceProvider)
+                                .saveSettings(
+                                  settings.copyWith(slotStepMins: mins),
+                                );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(t.savedToast)),
+                              );
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    t.minLeadTimeTitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: SalonColors.stone,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final mins in const [15, 30, 60, 90, 120])
+                        ChoiceChip(
+                          label: Text('$mins ${t.minShort}'),
+                          selected: settings.minLeadTimeMins == mins,
+                          onSelected: (_) async {
+                            await ref
+                                .read(firestoreServiceProvider)
+                                .saveSettings(
+                                  settings.copyWith(minLeadTimeMins: mins),
+                                );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(t.savedToast)),
+                              );
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // Working Hours & Daily Breaks
           Card(

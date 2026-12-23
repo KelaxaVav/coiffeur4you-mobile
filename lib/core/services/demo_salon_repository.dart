@@ -20,6 +20,7 @@ class DemoSalonRepository implements SalonRepository {
   final List<BlockedSlot> _blocks = [];
   final List<SalonService> _services = [];
   final List<WorkingHour> _workingHours = [];
+  SalonSettings _settings = SalonSettings.fallback;
   int _idCounter = 100;
 
   void _notify() {
@@ -384,7 +385,7 @@ class DemoSalonRepository implements SalonRepository {
 
   @override
   Stream<SalonSettings> watchSettings() {
-    return _reactiveStream(() => SalonSettings.fallback);
+    return _reactiveStream(() => _settings);
   }
 
   @override
@@ -530,6 +531,12 @@ class DemoSalonRepository implements SalonRepository {
     _workingHours
       ..clear()
       ..addAll(hours);
+    _notify();
+  }
+
+  @override
+  Future<void> saveSettings(SalonSettings settings) async {
+    _settings = settings;
     _notify();
   }
 

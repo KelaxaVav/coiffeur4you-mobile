@@ -57,6 +57,11 @@ class AppStrings {
   String get blockTime => isEn ? 'Block Time / Holiday' : 'Zeit / Ferien sperren';
   String get allDayBlocked => isEn ? 'Closed all day' : 'Ganztägig gesperrt';
   String get unblock => isEn ? 'Unblock' : 'Aufheben';
+  String get quickWalkInLabel => isEn ? 'Walk-In Now' : 'Walk-In sperren';
+  String quickBlockSuccess(int mins) => isEn
+      ? 'Walk-In blocked for the next $mins min.'
+      : 'Walk-In für die nächsten $mins Min. gesperrt.';
+  String get undoButton => isEn ? 'Undo' : 'Rückgängig';
   String get bookingsCount => isEn ? 'Bookings' : 'Termine';
   String get revenueEstimate => isEn ? 'Est. Revenue' : 'Umsatz (geschätzt)';
 
@@ -119,6 +124,13 @@ class AppStrings {
   String get manageTitle => isEn ? 'Salon Management' : 'Salon-Verwaltung';
   String get workingHoursSection =>
       isEn ? 'Opening Hours & Daily Breaks' : 'Öffnungszeiten & Pausen';
+  String get bookingWindowSection =>
+      isEn ? 'Booking Window & Notice' : 'Buchungsfenster & Vorlaufzeit';
+  String get slotStepTitle =>
+      isEn ? 'Booking slot interval' : 'Zeitslot-Raster';
+  String get minLeadTimeTitle =>
+      isEn ? 'Minimum online notice' : 'Mindestvorlauf Online-Buchung';
+  String get minShort => isEn ? 'min' : 'Min.';
   String get servicesSection => isEn ? 'Services & CHF Prices' : 'Leistungen & Preise';
   String get notificationsSection =>
       isEn ? 'Push Notifications' : 'Push-Mitteilungen';

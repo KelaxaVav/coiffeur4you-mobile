@@ -15,6 +15,8 @@ class SalonSettings {
     required this.canton,
     required this.country,
     required this.timezone,
+    this.slotStepMins = 15,
+    this.minLeadTimeMins = 60,
   });
 
   final String id;
@@ -32,6 +34,8 @@ class SalonSettings {
   final String canton;
   final String country;
   final String timezone;
+  final int slotStepMins; // 15 | 30 | 45 | 60
+  final int minLeadTimeMins; // 0..240
 
   static const SalonSettings fallback = SalonSettings(
     id: 'salon',
@@ -49,9 +53,16 @@ class SalonSettings {
     canton: 'BS',
     country: 'CH',
     timezone: 'Europe/Zurich',
+    slotStepMins: 15,
+    minLeadTimeMins: 60,
   );
 
   factory SalonSettings.fromMap(Map<String, dynamic> map) {
+    final rawStep = (map['slot_step_mins'] as num?)?.toInt() ?? 15;
+    final safeStep = const [15, 30, 45, 60].contains(rawStep) ? rawStep : 15;
+    final rawLead = (map['min_lead_time_mins'] as num?)?.toInt() ?? 60;
+    final safeLead = rawLead.clamp(0, 240);
+
     return SalonSettings(
       id: 'salon',
       salonName: (map['salon_name'] as String?) ?? fallback.salonName,
@@ -69,10 +80,40 @@ class SalonSettings {
       canton: (map['canton'] as String?) ?? fallback.canton,
       country: (map['country'] as String?) ?? fallback.country,
       timezone: (map['timezone'] as String?) ?? fallback.timezone,
+      slotStepMins: safeStep,
+      minLeadTimeMins: safeLead,
     );
   }
 
-  /// Exact 15-key Firestore payload validated by `firestore.rules`.
+  SalonSettings copyWith({
+    int? slotStepMins,
+    int? minLeadTimeMins,
+    String? phone,
+    String? whatsappNumber,
+    String? email,
+  }) {
+    return SalonSettings(
+      id: id,
+      salonName: salonName,
+      legalName: legalName,
+      ownerName: ownerName,
+      uidNumber: uidNumber,
+      phone: phone ?? this.phone,
+      whatsappNumber: whatsappNumber ?? this.whatsappNumber,
+      email: email ?? this.email,
+      address: address,
+      street: street,
+      postalCode: postalCode,
+      city: city,
+      canton: canton,
+      country: country,
+      timezone: timezone,
+      slotStepMins: slotStepMins ?? this.slotStepMins,
+      minLeadTimeMins: minLeadTimeMins ?? this.minLeadTimeMins,
+    );
+  }
+
+  /// Exact 17-key Firestore payload validated by `firestore.rules`.
   Map<String, dynamic> toMap() {
     return {
       'id': 'salon',
@@ -90,6 +131,8 @@ class SalonSettings {
       'canton': canton,
       'country': country,
       'timezone': timezone,
+      'slot_step_mins': slotStepMins,
+      'min_lead_time_mins': minLeadTimeMins,
     };
   }
 }

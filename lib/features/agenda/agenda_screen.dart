@@ -1,6 +1,7 @@
 // table_calendar 3.3.0 still requires a legacy flutter/material Material ancestor
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as flutter_material show Material;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -24,6 +25,56 @@ class AgendaScreen extends ConsumerStatefulWidget {
 class _AgendaScreenState extends ConsumerState<AgendaScreen> {
   CalendarFormat _calendarFormat = CalendarFormat.week;
   bool _showCancelled = false;
+  bool _quickBlocking = false;
+
+  Future<void> _quickBlockWalkIn(int durationMins) async {
+    if (_quickBlocking) return;
+    final t = ref.read(stringsProvider);
+    final isDemo = ref.read(demoModeProvider);
+    final uid = isDemo
+        ? 'demo-owner'
+        : (FirebaseAuth.instance.currentUser?.uid ?? 'owner-app');
+
+    final todayKey = todayZurichDateKey();
+    final startHHMM = currentZurichHHMM();
+    final endHHMM = addMinutesToHHMM(startHHMM, durationMins);
+
+    setState(() => _quickBlocking = true);
+    try {
+      final created = await ref.read(firestoreServiceProvider).createBlockedSlots(
+            startDateKey: todayKey,
+            allDay: false,
+            startTimeHHMM: startHHMM,
+            endTimeHHMM: endHHMM,
+            reason: 'Walk-In ($startHHMM–$endHHMM)',
+            createdByUid: uid,
+          );
+      ref.read(selectedDateProvider.notifier).select(todayKey);
+      ref
+          .read(focusedMonthProvider.notifier)
+          .setMonth(todayKey.substring(0, 7));
+
+      if (!mounted) return;
+      final createdId = created.isNotEmpty ? created.first.id : null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(t.quickBlockSuccess(durationMins)),
+          action: createdId == null
+              ? null
+              : SnackBarAction(
+                  label: t.undoButton,
+                  onPressed: () {
+                    ref
+                        .read(firestoreServiceProvider)
+                        .deleteBlockedSlot(createdId);
+                  },
+                ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _quickBlocking = false);
+    }
+  }
 
   void _openQuickActions(String selectedDateKey) {
     final t = ref.read(stringsProvider);
@@ -280,6 +331,72 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                   onSelected: (v) => setState(() => _showCancelled = v),
                 ),
               ],
+            ),
+          ),
+
+          // 1-Tap Walk-In Quick-Block Bar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: SalonColors.amberBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: SalonColors.champagne.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.block,
+                    size: 16,
+                    color: SalonColors.amberText,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    t.quickWalkInLabel,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: SalonColors.amberText,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final mins in const [30, 45, 60, 90])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: SalonColors.champagne
+                                      .withValues(alpha: 0.8),
+                                ),
+                                label: Text(
+                                  '+${mins}m',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: SalonColors.espresso,
+                                  ),
+                                ),
+                                onPressed: _quickBlocking
+                                    ? null
+                                    : () => _quickBlockWalkIn(mins),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 

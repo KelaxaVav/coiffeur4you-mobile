@@ -117,3 +117,20 @@ String addDaysToDateKey(String dateKey, int days) {
   final dt = parseDateKey(dateKey).add(Duration(days: days));
   return formatDateKey(dt);
 }
+
+/// Returns the current Europe/Zurich wall clock time as "HH:mm".
+String currentZurichHHMM([DateTime? now]) {
+  final zdt = tz.TZDateTime.from((now ?? DateTime.now()).toUtc(), zurichLocation);
+  final h = zdt.hour.toString().padLeft(2, '0');
+  final m = zdt.minute.toString().padLeft(2, '0');
+  return '$h:$m';
+}
+
+/// Adds [deltaMins] to an "HH:mm" wall clock time, clamped to 23:55.
+String addMinutesToHHMM(String hhmm, int deltaMins) {
+  final parts = hhmm.split(':').map(int.parse).toList();
+  final total = (parts[0] * 60 + parts[1] + deltaMins).clamp(0, 23 * 60 + 55);
+  final h = (total ~/ 60).toString().padLeft(2, '0');
+  final m = (total % 60).toString().padLeft(2, '0');
+  return '$h:$m';
+}

@@ -49,6 +49,7 @@ abstract class SalonRepository {
 
   Future<void> deleteBlockedSlot(String blockId);
   Future<void> saveWorkingHours(List<WorkingHour> hours);
+  Future<void> saveSettings(SalonSettings settings);
   Future<void> upsertService(SalonService service);
   Future<void> deleteService(String serviceId);
 

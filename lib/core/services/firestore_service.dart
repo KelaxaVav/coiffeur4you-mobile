@@ -315,6 +315,11 @@ class FirestoreService implements SalonRepository {
   }
 
   @override
+  Future<void> saveSettings(SalonSettings settings) async {
+    await _salonSettings.set(settings.toMap());
+  }
+
+  @override
   Future<void> upsertService(SalonService service) async {
     final id = service.id.isNotEmpty ? service.id : _slugifyServiceId(service.nameDe);
     final toSave = SalonService(
