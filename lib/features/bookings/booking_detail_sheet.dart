@@ -42,12 +42,13 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
     HapticFeedback.lightImpact();
     final t = ref.read(stringsProvider);
     final bk = widget.booking;
+    final today = parseDateKey(todayZurichDateKey());
     final currentDate = parseDateKey(bk.dateKey);
 
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: currentDate,
-      firstDate: DateTime(2025),
+      initialDate: currentDate.isBefore(today) ? today : currentDate,
+      firstDate: today,
       lastDate: DateTime(2030),
     );
     if (pickedDate == null || !mounted) return;
@@ -88,6 +89,8 @@ class _BookingDetailSheetState extends ConsumerState<BookingDetailSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.rescheduledToast)),
       );
+    } on PastTimeException {
+      if (mounted) setState(() => _error = t.pastTimeError);
     } on SlotConflictException {
       if (mounted) setState(() => _error = t.slotTakenError);
     } catch (e) {

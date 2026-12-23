@@ -14,6 +14,16 @@ class SlotConflictException implements Exception {
   String toString() => message;
 }
 
+class PastTimeException implements Exception {
+  const PastTimeException([
+    this.message = 'Bookings or blocks in the past are not allowed',
+  ]);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Shared contract implemented by both [FirestoreService] (live Firebase)
 /// and [DemoSalonRepository] (offline interactive demo mode).
 abstract class SalonRepository {

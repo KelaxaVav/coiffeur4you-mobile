@@ -89,6 +89,9 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
     HapticFeedback.lightImpact();
     final t = ref.read(stringsProvider);
     final locale = ref.read(localeProvider);
+    final todayKey = todayZurichDateKey();
+    final targetDateKey =
+        selectedDateKey.compareTo(todayKey) < 0 ? todayKey : selectedDateKey;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: SalonColors.alabaster,
@@ -103,7 +106,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SalonSheetHeader(
-                title: formatZurichDisplayDate(selectedDateKey, locale),
+                title: formatZurichDisplayDate(targetDateKey, locale),
                 icon: Icons.add_rounded,
               ),
               const SizedBox(height: 18),
@@ -117,7 +120,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                   Navigator.of(ctx).pop();
                   showCreateWalkInSheet(
                     context,
-                    initialDateKey: selectedDateKey,
+                    initialDateKey: targetDateKey,
                   );
                 },
               ),
@@ -132,7 +135,7 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                   Navigator.of(ctx).pop();
                   showCreateBlockSheet(
                     context,
-                    initialDateKey: selectedDateKey,
+                    initialDateKey: targetDateKey,
                   );
                 },
               ),

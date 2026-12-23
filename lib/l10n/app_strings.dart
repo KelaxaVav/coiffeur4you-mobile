@@ -138,6 +138,9 @@ class AppStrings {
   String get slotTakenError => isEn
       ? 'This time overlaps an existing booking or blocked time.'
       : 'Diese Uhrzeit überschneidet sich mit einem Termin oder einer Sperrzeit.';
+  String get pastTimeError => isEn
+      ? 'Past dates or times cannot be booked or blocked.'
+      : 'Termine oder Sperrzeiten in der Vergangenheit sind nicht möglich.';
   String get bookingCreatedToast =>
       isEn ? 'Booking saved.' : 'Termin eingetragen.';
 

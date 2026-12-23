@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/services/salon_repository.dart';
 import '../../core/utils/zurich_time.dart';
 import '../../core/widgets/salon_ui.dart';
 
@@ -54,7 +55,10 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
   @override
   void initState() {
     super.initState();
-    _startDateKey = widget.initialDateKey;
+    final todayKey = todayZurichDateKey();
+    _startDateKey = widget.initialDateKey.compareTo(todayKey) < 0
+        ? todayKey
+        : widget.initialDateKey;
     _allDay = widget.initialAllDay;
   }
 
@@ -70,10 +74,12 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
   int _toMins(TimeOfDay t) => t.hour * 60 + t.minute;
 
   Future<void> _pickStartDate() async {
+    final today = parseDateKey(todayZurichDateKey());
+    final current = parseDateKey(_startDateKey);
     final picked = await showDatePicker(
       context: context,
-      initialDate: parseDateKey(_startDateKey),
-      firstDate: DateTime(2025),
+      initialDate: current.isBefore(today) ? today : current,
+      firstDate: today,
       lastDate: DateTime(2030),
     );
     if (picked != null) {
@@ -156,6 +162,8 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.blockSavedToast)),
       );
+    } on PastTimeException {
+      setState(() => _error = t.pastTimeError);
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {

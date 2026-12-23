@@ -10,7 +10,7 @@ import '../models/working_hour.dart';
 import '../utils/zurich_time.dart';
 import 'salon_repository.dart';
 
-export 'salon_repository.dart' show SlotConflictException;
+export 'salon_repository.dart' show PastTimeException, SlotConflictException;
 
 class FirestoreService implements SalonRepository {
   FirestoreService({FirebaseFirestore? firestore})
@@ -185,7 +185,14 @@ class FirestoreService implements SalonRepository {
     String? clientNote,
     String locale = 'de',
   }) async {
+    final todayKey = todayZurichDateKey();
     final startUtc = zurichWallTimeToUtc(dateKey, startTimeHHMM);
+    final graceCutoffUtc = DateTime.now().toUtc().subtract(
+      const Duration(minutes: 5),
+    );
+    if (dateKey.compareTo(todayKey) < 0 || startUtc.isBefore(graceCutoffUtc)) {
+      throw const PastTimeException();
+    }
     final endUtc = startUtc.add(Duration(minutes: service.durationMins));
     final blockedEndUtc = startUtc.add(
       Duration(minutes: service.durationMins + service.bufferMins),
@@ -267,7 +274,14 @@ class FirestoreService implements SalonRepository {
     required String newStartTimeHHMM,
     int bufferMins = 5,
   }) async {
+    final todayKey = todayZurichDateKey();
     final startUtc = zurichWallTimeToUtc(newDateKey, newStartTimeHHMM);
+    final graceCutoffUtc = DateTime.now().toUtc().subtract(
+      const Duration(minutes: 5),
+    );
+    if (newDateKey.compareTo(todayKey) < 0 || startUtc.isBefore(graceCutoffUtc)) {
+      throw const PastTimeException();
+    }
     final endUtc = startUtc.add(Duration(minutes: booking.serviceDurationMins));
     final blockedEndUtc = startUtc.add(
       Duration(minutes: booking.serviceDurationMins + bufferMins),
@@ -348,6 +362,10 @@ class FirestoreService implements SalonRepository {
     String? reason,
     required String createdByUid,
   }) async {
+    final todayKey = todayZurichDateKey();
+    if (startDateKey.compareTo(todayKey) < 0) {
+      throw const PastTimeException();
+    }
     final lastKey = (endDateKey != null && endDateKey.isNotEmpty)
         ? endDateKey
         : startDateKey;

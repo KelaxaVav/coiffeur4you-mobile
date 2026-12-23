@@ -2,6 +2,7 @@ import 'package:coiffeur4you_owner/core/models/blocked_slot.dart';
 import 'package:coiffeur4you_owner/core/models/booking.dart';
 import 'package:coiffeur4you_owner/core/models/salon_settings.dart';
 import 'package:coiffeur4you_owner/core/services/demo_salon_repository.dart';
+import 'package:coiffeur4you_owner/core/services/salon_repository.dart';
 import 'package:coiffeur4you_owner/core/utils/whatsapp.dart';
 import 'package:coiffeur4you_owner/core/utils/zurich_time.dart';
 import 'package:coiffeur4you_owner/l10n/app_strings.dart';
@@ -127,6 +128,35 @@ void main() {
       );
       expect(moved.dateKey, tomorrow);
       expect(formatUtcIsoToZurichHHMM(moved.startTime), '11:30');
+
+      // Past dates must be rejected for walk-ins, reschedules, and blocks
+      final yesterday = addDaysToDateKey(todayZurichDateKey(), -1);
+      final services = await repo.watchServices().first;
+      await expectLater(
+        repo.createWalkInBooking(
+          service: services.first,
+          dateKey: yesterday,
+          startTimeHHMM: '10:00',
+          clientName: 'Past Client',
+        ),
+        throwsA(isA<PastTimeException>()),
+      );
+      await expectLater(
+        repo.rescheduleBooking(
+          booking: moved,
+          newDateKey: yesterday,
+          newStartTimeHHMM: '10:00',
+        ),
+        throwsA(isA<PastTimeException>()),
+      );
+      await expectLater(
+        repo.createBlockedSlots(
+          startDateKey: yesterday,
+          allDay: true,
+          createdByUid: 'demo-owner',
+        ),
+        throwsA(isA<PastTimeException>()),
+      );
     });
   });
 

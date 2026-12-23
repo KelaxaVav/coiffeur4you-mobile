@@ -48,7 +48,10 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
   @override
   void initState() {
     super.initState();
-    _dateKey = widget.initialDateKey;
+    final todayKey = todayZurichDateKey();
+    _dateKey = widget.initialDateKey.compareTo(todayKey) < 0
+        ? todayKey
+        : widget.initialDateKey;
     final nowHHMM = currentZurichHHMM();
     final parts = nowHHMM.split(':').map(int.parse).toList();
     // Round up to next 15-min slot for convenience
@@ -73,11 +76,12 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
   }
 
   Future<void> _pickDate() async {
+    final today = parseDateKey(todayZurichDateKey());
     final current = parseDateKey(_dateKey);
     final picked = await showDatePicker(
       context: context,
-      initialDate: current,
-      firstDate: DateTime(2025),
+      initialDate: current.isBefore(today) ? today : current,
+      firstDate: today,
       lastDate: DateTime(2030),
     );
     if (picked != null) {
@@ -130,6 +134,8 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t.bookingCreatedToast)),
       );
+    } on PastTimeException {
+      setState(() => _error = t.pastTimeError);
     } on SlotConflictException {
       setState(() => _error = t.slotTakenError);
     } catch (e) {
