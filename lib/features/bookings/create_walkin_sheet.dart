@@ -154,6 +154,7 @@ class _CreateWalkInSheetState extends ConsumerState<CreateWalkInSheet> {
 
     return SafeArea(
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + bottomInset),
         child: servicesAsync.when(
           loading: () => const Padding(

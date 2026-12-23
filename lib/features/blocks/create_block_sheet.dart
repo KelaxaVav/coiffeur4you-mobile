@@ -178,6 +178,7 @@ class _CreateBlockSheetState extends ConsumerState<CreateBlockSheet> {
 
     return SafeArea(
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + bottomInset),
         child: Column(
           mainAxisSize: MainAxisSize.min,

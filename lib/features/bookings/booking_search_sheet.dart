@@ -114,6 +114,8 @@ class _BookingSearchSheetState extends ConsumerState<BookingSearchSheet> {
                             title: t.noSearchResults,
                           )
                         : ListView.separated(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
                             itemCount: _results.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(height: 8),
